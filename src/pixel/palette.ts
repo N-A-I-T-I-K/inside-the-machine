@@ -1,0 +1,18 @@
+export const C = {
+  bg: '#07090f',
+  board: '#0e2a20',
+  boardLine: '#123a2b',
+  trace: '#1d5c43',
+  pin: '#c9a227',
+  pkg: '#232838',
+  pkgHi: '#39405a',
+  pkgLo: '#12151f',
+  die: '#0b0d14',
+  dieHi: '#2a3048',
+  core: '#1f7a5c',
+  coreHi: '#3ee0a4',
+  bit: '#7cffd4',
+  glow: '#7cffd4',
+  text: '#f2f7ff',
+  dim: '#7d8798',
+} as const;

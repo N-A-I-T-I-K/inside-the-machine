@@ -1,0 +1,26 @@
+{
+  "name": "pixel-machines",
+  "version": "1.0.0",
+  "description": "Pixel-art how-it-works videos. Music only, no voice.",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.545",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.545"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/web": "0.0.166",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "dev": "remotion studio",
+    "render": "remotion render Machine out/machine-540.mp4",
+    "lint": "tsc"
+  }
+}
