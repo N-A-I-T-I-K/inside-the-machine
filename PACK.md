@@ -1,238 +1,174 @@
-# CONTEXT PACK - Inside The Machine
+# Inside The Machine - full project context
 
-Remotion project, pixel-art CPU explainer. Read CLAUDE.md first, then STATUS.md.
+One file: the brief, the state, then every source file in full.
+
+Reply with full replacement files, path on the first line.
 
 
-<<< FILE: CLAUDE.md
+<<< FILE: BRIEF.md
 
-# CLAUDE.md — Inside The Machine
+# Inside The Machine — brief, state, and what I want from you
 
-Read this before touching anything. It is the whole brief.
+You are the senior reviewer. The code below is mine, it compiles and it renders.
+Improve it. Reply with full replacement files, path on the first line of each.
+Do not send diffs against files you were not given; everything relevant is here.
 
-## What this is
+---
 
-A YouTube Shorts series of pixel-art "how it works" videos. No voiceover,
-no stock footage. A machine is taken apart and the camera crawls into it
-while the HUD counts down the scale.
+## 1. What we are making
 
-First episode: **a CPU**. One composition, `Machine`, in `src/Machine.tsx`.
+A YouTube Shorts series, **Inside The Machine**: pixel-art "how it works" videos.
+A machine is shown as an isometric cutaway, a camera crawls into it until one
+part is larger than the screen, a HUD counts the scale down, leader lines name
+the parts, a clock waveform runs along the bottom. No voiceover. Music only.
+40 seconds. The point of the format is that the viewer sees the scale collapse
+from a whole chip to a single transistor.
 
-Final output: 720x1280, 30 fps, 40 s (1200 frames), music only.
+Episode 1 is a **CPU**. One composition, `Machine`.
 
-Rendering happens on GitHub Actions, not on the author's PC. The PC only
-runs Remotion Studio for preview.
+Final output: **720x1280, 30 fps, 1200 frames**, upscaled 2x with nearest
+neighbour to 1440x2560.
 
-## The one rule that governs every visual decision
+Rendering runs on **GitHub Actions**, because the author's PC is weak: a local
+render takes a long time and ties the machine up. The PC only starts Remotion
+Studio for preview. Nothing in this project may depend on the author rendering
+locally — every change has to be renderable in a clean Linux container with no
+GPU, no extra system packages beyond ffmpeg, and no files that exist only on
+this machine.
+
+The pipeline: `workflow_dispatch` → `npm ci` → `remotion browser ensure` →
+render `Machine` at 720x1280 → ffmpeg 2x nearest to 1440x2560 → upload artifact.
+Render time is someone else's quota, so keep the composition cheap: no
+thousands of DOM nodes, no per-frame image decoding, no filters.
+
+## 2. The rule that governs every visual decision
 
 **It must look drawn on a pixel grid, not vector art.**
 
-That means:
+Every projected point is snapped to `SNAP = 2` px. The camera is applied in
+JavaScript (`camMap`), never through an SVG `viewBox` — a fractional viewBox
+scale antialiases and the whole picture turns smooth. That bug already happened
+once and cost a full rebuild. `shapeRendering="crispEdges"` on the art `<svg>`.
 
-- Every projected point is snapped to `SNAP` (2 px) — see `src/pixel/iso.ts`.
-- The camera is applied in JavaScript (`camMap`), **never** through an SVG
-  `viewBox`. A fractional viewBox scale re-introduces antialiasing and the
-  whole thing turns smooth. This was already a bug once.
-- `shapeRendering="crispEdges"` on the art `<svg>`.
-- No `boxShadow`, no CSS `filter`, no `glow`, no gradients on shapes.
-  Glow was removed on purpose. Soft light kills the pixel look.
-- Curves are polygons: `ring()` samples a circle and the snapping turns it
-  into a staircase.
+Curves are polygons: `ring()` samples a circle and the snapping turns it into a
+staircase.
 
-If a change makes an edge look soft, the change is wrong.
+If a change makes an edge look soft, the change is wrong, however good it looks
+in isolation.
 
-## Coordinate system
+## 3. What exists today
 
-Isometric, in `src/pixel/iso.ts`.
+Six stages, one camera move each, exponential zoom between them:
 
-| Thing | Value | Notes |
-|---|---|---|
-| `U` | 18 | screen px per world unit |
-| `SNAP` | 2 | all output points round to multiples of this |
-| `ORIGIN` | 360, 660 | where world (0,0,0) lands on the 720x1280 frame |
-| projection | 30° isometric | `x - y` horizontal, `x + y` vertical, minus `z` |
+| Frames | Zoom | HUD | Headline | What the camera is on |
+|---|---|---|---|---|
+| 0–150 | 1x | 5.0 GHZ | HOW A CPU THINKS? | whole board, home shot |
+| 150–380 | 1.9x | 1,700 CONTACTS | PACKAGE | package + gold contact pads |
+| 380–640 | 2.2x | 3 NM | THE LID LIFTS | lid explodes up, die exposed |
+| 640–880 | 4.5x | 4 CORES | CORE | four cores, cells flickering |
+| 880–1080 | 9x | 0.2 NS | TRANSISTOR | inside one core |
+| 1080–1200 | 1x | 5.0 GHZ | ALL IT DOES / IS SWITCH | pull back to home |
 
-World units are small: the circuit board is `26 x 26` units, the package
-`12 x 12`, a core `2.3 x 2.3`. Do not rescale these without rescaling the
-camera.
+The clock waveform at the bottom stretches as the shot slows: `stretch` maps
+zoom 1→9 to 1→5, and the electron animation uses a separate "screen time" array
+that is integrated from zoom, so electrons crawl when we are deep inside.
 
-`box(x,y,z,w,d,h)` returns the three visible faces (top, right, left) as
-point strings. `Cube` in `Cpu.tsx` paints them.
-
-## File map
+### File map
 
 | File | Owns |
 |---|---|
-| `src/Machine.tsx` | The timeline. `STAGES` = camera, HUD text, title, callouts. Edit here for pacing and copy. |
-| `src/Root.tsx` | Composition size and duration. 720x1280 / 30fps / 1200. |
-| `src/pixel/Cpu.tsx` | The machine itself. Board, package, pins, die, cores, transistor cells, explode. |
-| `src/pixel/iso.ts` | Projection, `box`, `ring`, snapping. Change only with care. |
-| `src/pixel/Camera.tsx` | `Cam` type, `lerp`, `camMap`. |
-| `src/pixel/palette.ts` | All colours. Nothing hardcodes a hex outside this file except one-off greys in `Cpu.tsx`. |
-| `src/pixel/Hud.tsx` | Top-left value + zoom multiplier, top-right counter. |
-| `src/pixel/Title.tsx` | Two-line headline, second line accented. |
-| `src/pixel/Callout.tsx` | Leader line + label, clamped inside the frame. |
-| `src/pixel/Wave.tsx` | Bottom clock signal. Stretches as the shot slows down. |
-| `src/pixel/Bits.tsx` | Electrons running along the board traces. |
-| `src/pixel/Label.tsx` | `PixelText` — every string goes through it. |
-| `src/pixel/Font.ts` | Injects Silkscreen via `@font-face`, held by `delayRender`. |
-| `src/pixel/Chip.tsx` | Legacy alias re-exporting `Cpu`. Nothing should import it. |
+| `src/Machine.tsx` | Timeline. `STAGES` = camera, HUD copy, headline, callouts. |
+| `src/Root.tsx` | Composition size, fps, duration. |
+| `src/pixel/iso.ts` | Isometric projection, `U`, `SNAP`, `box()`, `ring()`, `project()`. |
+| `src/pixel/Camera.tsx` | `Cam {cx, cy, zoom}`, `lerp`, `camMap(cam)`. |
+| `src/pixel/Cpu.tsx` | The machine: platform, board, package, pins, die, 4 cores, cells, lid, explode. |
+| `src/pixel/Bits.tsx` | Electrons on the board edge. |
+| `src/pixel/Hud.tsx` | Top-left value+unit+multiplier, top-right counter. |
+| `src/pixel/Title.tsx` | Two-line headline, line 2 accented. |
+| `src/pixel/Callout.tsx` | Leader line + two-line label, clamped to frame. |
+| `src/pixel/Wave.tsx` | Bottom clock signal. |
+| `src/pixel/Scale.tsx` | Bottom-left scale bar, label per stage. |
+| `src/pixel/Label.tsx` | `PixelText`, the only text primitive. |
+| `src/pixel/Font.ts` | Silkscreen via `@font-face`, held with `delayRender`. |
+| `src/pixel/palette.ts` | Every colour. |
+| `src/pixel/grid.ts` | `W`, `H`, `ORIGIN` (360, 660). |
 
-## How to change things
+### Current numbers
 
-Pick the smallest file that owns the thing.
+`U = 14` screen px per world unit. `SNAP = 2`. Board 18x18 units, height 1.2.
+Package 10x10, height 2.2. Die 4.6. Core 2.05. Transistor cell 0.17, pitch 0.215
+— so at 1x a cell is about 2x3 px, at 9x about 21x27 px.
 
-- **Words, numbers, timing, camera moves** → `STAGES` in `src/Machine.tsx`.
-- **A new body part of the chip** → `src/pixel/Cpu.tsx`.
-- **Colour** → `src/pixel/palette.ts`.
-- **A new overlay element** (gauge, bar, scale bar) → new file in
-  `src/pixel/`, mounted in `Machine.tsx`.
+## 4. Constraints that are not negotiable
 
-`STAGES` entry shape:
-
-```ts
-{
-  at: 380,                  // frame the camera arrives
-  cam: {cx, cy, zoom},      // cx/cy are screen px, zoom is a multiplier
-  value: '3', unit: 'NM',   // top-left HUD
-  title: 'THE LID LIFTS',   // top-centre headline
-  title2?: 'SECOND LINE',   // accent coloured
-  count: 'ONE DIE',         // top-right counter
-  callouts: [{x, y, z, dx, dy, lines: ['LABEL', 'sub line']}],
-}
-```
-
-`x,y,z` are world units (where the leader line starts). `dx,dy` are screen
-px offsets for the label. The camera moves over the 45 frames before `at`.
-
-## Two traps that already bit us
-
-1. **`viewBox` zoom makes it smooth.** Use `camMap`. Never reintroduce
-   `viewBoxFor`.
-2. **The exploded lid has to lift by `explode * 4 * zoom`.** A fixed world
-   lift still hangs over the lens at 9x and fills the frame with a grey
-   slab. It is in `Cpu.tsx` and it is not a magic number to tidy away.
-
-## Facts
-
-On-screen claims must be true. Current set, all checked:
+1. No `viewBox` camera. `camMap` only.
+2. No 1-decimal coordinates. Points snap to `SNAP`.
+3. The exploded lid lifts by `explode * 5 * zoom`, not a fixed world height. A
+   fixed lift leaves the lid hanging over the lens at 9x and fills the frame
+   with a grey slab. This already happened.
+4. No `blur`, `filter`, `boxShadow`, or glow on the art. The only gradients in
+   the frame are the full-frame backdrop and the vignette, which sit outside the
+   art `<svg>` and never touch a shape.
+5. Silkscreen is the only typeface, self-hosted in `public/fonts`, loaded
+   through `@font-face` and held by `delayRender` so CI does not render a
+   fallback font.
+6. On-screen numbers must be true:
 
 | Shown | Reality |
 |---|---|
 | 5.0 GHZ | typical desktop boost clock |
 | 1,700 CONTACTS | LGA1700 has 1,700 contact pads (pads, not pins) |
 | 3 NM | current mainstream process class |
-| 4 CORES | simplified, real chips have more |
-| 0.2 NS | 1 / 5 GHz exactly |
-| 3 BILLION | order of magnitude for a modern die |
+| 4 CORES | deliberately simplified; real chips have more |
+| 0.2 NS | 1 / 5 GHz |
+| 3 BILLION | order of magnitude only; real dies range 2–30 billion |
 
-Never invent a transistor count. They range 2–30 billion depending on chip.
+7. 720x1280, 30 fps, 1200 frames. Other sizes mean fractional upscaling, which
+   softens the pixels.
 
-## Handoff protocol
+## 5. What I think is weak. Be blunt if I am wrong.
 
-Sonnet writes, this repo receives. Two acceptable reply shapes:
+1. **The art reads as flat low-poly, not as authored pixel art.** Each box is
+   three flat tones and no outline. There is no dithering, no 1-px edge
+   highlight, no palette ramp, no texture. It is crisp, but it has no
+   character — it looks like vector art drawn with square corners, which is
+   exactly what the reference videos are not.
+2. **Stage 5 is static.** Frames 880–1080 sit on one 9x shot; the only motion is
+   the cell pattern changing on a `% 11 < 3` hash every 3 frames. It reads as
+   noise, not as logic gates switching.
+3. **Every push lands dead centre.** `cx` is 360 in all six stages. The camera
+   only changes zoom and `cy`. There is no lateral drift, no parallax, so the
+   moves feel like a slider rather than a camera.
+4. **The HUD multiplier is invented.** `Math.round(cam.zoom * 1000)` prints
+   `x1000` at the home shot and `x9000` at the deepest. It means nothing, and it
+   contradicts rule 6 in spirit.
+5. **The home shot still has a dead band** between the chip's near corner and
+   the waveform. A scale bar was added there; it is not enough.
+6. **No audio exists.** `src/` contains no music import; `public/music/` holds
+   only a README. The 40 s is currently silent.
+7. **All six stages are equal length** (~6.7 s). A cut this even has no build.
 
-**A — instructions.** A numbered list, each item naming the file and the
-exact function/block, plus the new value. Cheapest, least risk.
+## 6. What I want from you, in priority order
 
-**B — full file.** A complete replacement for one file, path in the first
-line. Acceptable for `Cpu.tsx` or `Machine.tsx` rewrites.
+1. Make the machine read as pixel art rather than flat vector polygons. Say
+   exactly what to add — outline pass, ramp, dither, bevel — and in which file.
+2. Fix the 9x stage so it moves and so the cells read as switching logic.
+3. Give the camera lateral drift and varied move lengths so it stops feeling
+   like a zoom slider.
+4. Decide the HUD multiplier's honest meaning, or remove it.
+5. Close the dead band in the home shot.
 
-Either way, say which files change and why in one line each. Do not paste
-diffs against files you have not been shown.
+Keep `iso.ts` and `Camera.tsx` contracts intact unless you are replacing them
+whole. If you change `U`, `SNAP`, or `ORIGIN`, say so loudly — every callout
+coordinate and every stage `cy` depends on them.
 
-## Commands
+## 7. After this
 
-```bash
-npx tsc --noEmit                       # typecheck, must be silent
-npx remotion still Machine out/x.png --frame=900   # one frame, ~20 s
-npm run dev                            # preview, author runs this
-```
-
-Never run a full render locally. That is what the workflow is for.
-
-## Status
-
-See `STATUS.md` for what is finished, what is in flight, and what is blocked.
-
->>> END FILE
-
-<<< FILE: STATUS.md
-
-# STATUS
-
-Last updated: 2026-12-03
-
-## Goal
-
-Pixel-art "how it works" shorts. Machine cutaway, camera crawls in until one
-part is bigger than the screen, HUD counters, leader-line callouts, clock
-waveform at the bottom, music only. Rendered on GitHub, not locally.
-
-Episode 1: CPU. Series name: **Inside The Machine**.
-
-## Decisions and why
-
-| Decision | Why |
-|---|---|
-| Fresh Remotion project, not a copy of `D:\my-shorts-studio` | The old project is a voiceover pipeline. Sharing it would drag in Story/Short/Captions machinery that has no role here. |
-| 720x1280, 30 fps, 1200 frames | Matches the two reference videos exactly. Any other size means non-integer upscaling, which softens pixels. |
-| Isometric SVG polygons, not CSS 3D | CSS 3D transforms are sampled at final resolution. A `rotateX` cube has smooth edges no matter what you do. Polygons with snapped integer coordinates stay hard. |
-| Camera transform in JS, not `viewBox` | Same reason. `viewBox` scale is fractional, so it antialiases. This was tried first and produced a smooth render. |
-| Silkscreen (OFL) as the only font | Pixel font, two weights, self-hosted in `public/fonts`. No network dependency during render. |
-| `explode * 4 * zoom` lift for the lid | A fixed lift leaves the lid hanging over the camera at 9x. |
-| Snapping at `SNAP = 2` | 360 art pixels across 720. Chunky without destroying the pin detail. |
-
-## Done
-
-- Project scaffolded, `git init -b main`, one commit `bee9c9d`.
-- `npm install` done (246 packages). `esbuild` postinstall is still pending
-  approval — Remotion works without it so far.
-- Silkscreen Regular + Bold downloaded into `public/fonts/`.
-- Both reference videos analysed frame by frame (saved in
-  `C:\Users\HP\AppData\Local\Temp\opencode\ref\`).
-- Full v1 rebuild to match the references:
-  - isometric projection + snapping (`iso.ts`)
-  - JS camera (`Camera.tsx`)
-  - isometric CPU with board, package, gold contacts, die, 4 cores,
-    transistor cells, explode (`Cpu.tsx`)
-  - HUD, title, callouts, clock wave, electrons
-  - 6-stage timeline with slow-mo clock (`Machine.tsx`)
-- Pixel edges verified by still renders at frames 60, 420, 900.
-- Upload pack written: playlist title/description, episode naming format,
-  tags, thumbnail direction, fact table (`UPLOAD.md`).
-
-## In flight
-
-- Composition polish. Home shot (frame 60) is correct but sits low with dead
-  space at the bottom; the fix in progress is the always-on clock waveform
-  and `ORIGIN.y` moved 700 → 660.
-- Deep-zoom readability. At 9x the die fills the frame and the four cores
-  crowd each other. Cells may need more contrast and the camera may need to
-  centre on a single core rather than the die.
-
-## Blocked
-
-1. **GitHub repo does not exist.** `gh` CLI is not installed on this machine,
-   so the repo has to be created in the browser, then its URL given to set
-   `origin` and push. Until then nothing renders on Actions.
-2. **No music.** Needs a royalty-free track at `public\music\track.mp3`.
-   The workflow expects it; audio is what the pacing will be cut to.
-
-## Next
-
-1. Finish composition fixes, re-verify with stills.
-2. Commit and push once the repo URL exists.
-3. First Action run: confirm the render produces 720x1280 and that the font
-   loads in the CI container (this is the one thing that can silently break
-   off-machine).
-4. Cut a rough 40 s render with music and judge pacing.
-5. Episode 2: jet engine, same skeleton, new `Cpu.tsx` equivalent.
-
-## Environment
-
-- Node 26.14.0, npm 11.21.3, git 2.56.1
-- Windows, PowerShell. `gh` absent. ffmpeg/ffprobe 9.1 present.
-- Repo path: `D:\youtube channel`
+- Music: one royalty-free track, cut to the 40 s.
+- Thumbnail and upload copy already drafted (`UPLOAD.md`).
+- Episode 2 is a jet engine: same skeleton, new machine component, same HUD.
+- The long game is a template where a new episode is one new file plus a
+  `STAGES` table.
 
 >>> END FILE
 

@@ -4,12 +4,15 @@ rem Double-click after any code change, then hand PACK.md to Claude.
 cd /d "%~dp0"
 set "OUT=PACK.md"
 
-> "%OUT%" echo # CONTEXT PACK - Inside The Machine
+> "%OUT%" echo # Inside The Machine - full project context
 >> "%OUT%" echo.
->> "%OUT%" echo Remotion project, pixel-art CPU explainer. Read CLAUDE.md first, then STATUS.md.
+>> "%OUT%" echo One file: the brief, the state, then every source file in full.
+>> "%OUT%" echo.
+>> "%OUT%" echo Reply with full replacement files, path on the first line.
 >> "%OUT%" echo.
 
-for %%f in (CLAUDE.md STATUS.md src\Root.tsx src\Machine.tsx) do call :add "%%f"
+call :add BRIEF.md
+for %%f in (src\Root.tsx src\Machine.tsx) do call :add "%%f"
 for %%f in (src\pixel\*.tsx) do call :add "%%f"
 for %%f in (src\pixel\*.ts) do call :add "%%f"
 
