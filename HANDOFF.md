@@ -2,13 +2,23 @@
 
 Claude on claude.ai cannot open your folder. So the folder has to come to it.
 
-## Every session
+## Option 1: one link (no upload, no paste)
 
-1. Double-click `pack.cmd` in this folder. It rewrites `PACK.md`.
-2. Open a **new** chat at claude.ai (old chats have stale files).
-3. Attach `PACK.md`. If the upload is refused, open it in Notepad, Ctrl+A, Ctrl+C, paste.
-4. Attach 1–2 stills from `out\` so it can see the pixels. Code alone does not show the look.
-5. Paste the prompt below.
+Everything Claude needs is in one public file:
+
+```
+https://raw.githubusercontent.com/N-A-I-T-I-K/inside-the-machine/main/PACK.md
+```
+
+Paste that URL in the chat with the prompt below. If Claude says it cannot open
+the page, use option 2. The link only works for the **main** branch, so run
+`push.cmd` before you send it.
+
+## Option 2: attach the file
+
+Double-click `pack.cmd`, then attach `PACK.md` to the chat. If the upload is
+refused, open it in Notepad, Ctrl+A, Ctrl+C, paste.
+
 
 ## The prompt
 
