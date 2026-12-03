@@ -1,52 +1,56 @@
-# Handoff: using Claude (web, free plan) on this project
+# Handoff: two agents, one project
 
-Claude on claude.ai cannot open your folder. So the folder has to come to it.
+Claude (web, free plan) judges. The local agent implements. Claude's quota is
+the scarce resource, so it gets a small, sharp document once per round — never
+the whole project.
 
-## Option 1: one link (no upload, no paste)
+## The loop
 
-Everything Claude needs is in one public file:
+1. Local agent does the work.
+2. Run `review.cmd src\pixel\Cpu.tsx` (list the files that changed).
+3. At claude.ai: attach `REVIEW.md` + **one still** from `out\`. One message.
+4. Claude replies in P0/P1/P2 lines: what is wrong, in which file, exact change.
+5. Paste that reply here. The local agent implements it.
+6. Repeat.
+
+`REVIEW.md` contains: the rules, the implementer's journal entry, the round's
+diff, and the full text of the files you named. That is everything needed to
+judge, and nothing else.
+
+## Why one still matters
+
+Code cannot show whether the art is pixelated, readable, or crowded. Attach a
+frame (or two at different stages). Claude can see an image; it cannot see a
+repo.
+
+## Quota discipline
+
+- One review message per round. Not five small ones.
+- Attach `REVIEW.md`; don't paste it and don't paste the whole project.
+- Ask for P0/P1/P2 findings only. "Review this" invites essays.
+- If a round is only text or titles, skip Claude entirely and just push. Save it
+  for geometry, camera, and art decisions.
+
+## When Claude writes instead of judging
+
+Only for something genuinely new: a machine design, a new stage, a rewrite of a
+whole file. Then send the full pack instead:
 
 ```
 https://raw.githubusercontent.com/N-A-I-T-I-K/inside-the-machine/main/PACK.md
 ```
 
-Paste that URL in the chat with the prompt below. If Claude says it cannot open
-the page, use option 2. The link only works for the **main** branch, so run
-`push.cmd` before you send it.
+Both documents are generated, never hand-edited:
 
-## Option 2: attach the file
+| Command | Builds | For |
+|---|---|---|
+| `pack.cmd` | `PACK.md` | Claude writes code |
+| `review.cmd <files>` | `REVIEW.md` | Claude judges code |
+| `push.cmd` | repacks, commits, pushes | ends a round |
 
-Double-click `pack.cmd`, then attach `PACK.md` to the chat. If the upload is
-refused, open it in Notepad, Ctrl+A, Ctrl+C, paste.
+## Rules that never change
 
-
-## The prompt
-
-```
-You are taking over a Remotion project: pixel-art "Inside The Machine" shorts.
-PACK.md contains the real current files. Read CLAUDE.md first, then STATUS.md,
-then the source. The pack is authoritative. Ignore anything you recall about a
-project called "my-shorts-studio" or .bat files; that is a different project.
-
-Hard rules:
-- 720x1280, 30fps, 1200 frames. Pixel art: hard pixel edges only.
-- Never use SVG viewBox for zoom (fractional scale causes antialiasing).
-- Never round coordinates to 1 decimal. Never add blur, glow or boxShadow.
-- No narration, no voice. Music only.
-- Do not tell me to run npm install, remotion render, or the dev server. I run those.
-
-My task: <one or two sentences>
-
-Reply with the complete replacement file(s), not a diff. Say which path each one
-goes to. Do not rewrite files I did not ask about.
-```
-
-## Then
-
-Save the reply's files over the old ones, double-click `pack.cmd` again, and
-repeat in a fresh chat if needed.
-
-## Why not the chat export
-
-The exported transcript is mostly the other project and my own wrong turns. It
-makes Claude argue with itself. `PACK.md` is only what is true right now.
+Claude's findings are judged against `REVIEW_HEAD.md`. If Claude asks for
+something that breaks a rule there — viewBox zoom, rounded coordinates, blur,
+narration — the rule wins and the request is refused. Edit `REVIEW_HEAD.md` only
+when the project's law actually changes, not to make a review easier.
