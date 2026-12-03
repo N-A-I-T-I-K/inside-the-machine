@@ -23,7 +23,7 @@ if not exist JOURNAL.md >> "%OUT%" echo (no journal yet)
 >> "%OUT%" echo ### What changed
 >> "%OUT%" echo.
 >> "%OUT%" echo ```diff
-cmd /c "git diff HEAD~1 HEAD 2>nul" >> "%OUT%"
+cmd /c "git diff HEAD~1 -- . :!PACK.md :!REVIEW.md :!package-lock.json 2>nul" >> "%OUT%"
 >> "%OUT%" echo.
 >> "%OUT%" echo ```
 
