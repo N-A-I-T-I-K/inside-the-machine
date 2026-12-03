@@ -22,22 +22,23 @@ jobs:
       - run: npm ci
       - run: npx remotion browser ensure
 
-      # Render small (540x960) = ~4x cheaper, then upscale with nearest neighbour.
+      # Render at the real composition size, then 2x it with nearest neighbour.
+      # Rendering below 720 would re-introduce the soft edges we fought to remove.
       - name: Render
-        run: npx remotion render Machine out/machine-540.mp4 --concurrency=4 --log=verbose
+        run: npx remotion render Machine out/machine-720.mp4 --concurrency=4
 
       - name: Install ffmpeg
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
 
       - name: Upscale 2x pixel-crisp
         run: |
-          ffmpeg -y -i out/machine-540.mp4 \
-            -vf "scale=1080:1920:flags=neighbor" \
+          ffmpeg -y -i out/machine-720.mp4 \
+            -vf "scale=1440:2560:flags=neighbor" \
             -c:v libx264 -crf 17 -preset veryfast -pix_fmt yuv420p \
-            out/machine-1080.mp4
+            out/machine-1440.mp4
 
       - uses: actions/upload-artifact@v4
         with:
           name: machine-video
-          path: out/machine-1080.mp4
+          path: out/machine-1440.mp4
           retention-days: 14

@@ -1,24 +1,8 @@
-export const PX = 10;
-export const COLS = 54;
-export const ROWS = 96;
-export const W = COLS * PX;
-export const H = ROWS * PX;
+export const W = 720;
+export const H = 1280;
 
-export type Rect = {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  c: string;
-  o?: number;
-};
+/** 1 art pixel. Everything chunky snaps to this. */
+export const PX = 2;
 
-/** Grid rect -> absolute CSS box. Everything is chunky by design. */
-export const box = (r: Rect) => ({
-  left: r.x * PX,
-  top: r.y * PX,
-  width: r.w * PX,
-  height: r.h * PX,
-  background: r.c,
-  opacity: r.o ?? 1,
-});
+/** Where the machine sits in screen space. */
+export const ORIGIN = {x: W / 2, y: 660};

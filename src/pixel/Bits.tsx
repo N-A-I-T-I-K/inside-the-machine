@@ -1,32 +1,40 @@
 import React from 'react';
 import {C} from './palette';
-import {box, PX} from './grid';
+import {asPoints, MapPt, U} from './iso';
 
-const PIN_Y = [33, 36, 39, 42, 45, 48, 51, 54, 57];
+/** Electrons running around the board traces. `t` is seconds of screen time. */
+export const Bits: React.FC<{t: number; map: MapPt}> = ({t, map}) => {
+  const out: React.ReactNode[] = [];
+  const EDGE = 8.6;
 
-/** Electrons crawling along the traces. `t` is accumulated time in seconds. */
-export const Bits: React.FC<{t: number}> = ({t}) => (
-  <div style={{position: 'absolute', inset: 0}}>
-    {PIN_Y.map((y, i) => {
-      const p = (t * 0.55 + i * 0.31) % 1;
-      return (
-        <React.Fragment key={i}>
-          <div
-            style={{
-              position: 'absolute',
-              ...box({x: p * 10, y: y - 0.35, w: 1, h: 1, c: C.bit}),
-              boxShadow: `0 0 ${PX}px ${C.bit}`,
-            }}
-          />
-          <div
-            style={{
-              position: 'absolute',
-              ...box({x: 54 - p * 10, y: y - 0.35, w: 1, h: 1, c: C.bit}),
-              boxShadow: `0 0 ${PX}px ${C.bit}`,
-            }}
-          />
-        </React.Fragment>
+  for (let i = 0; i < 7; i++) {
+    const p = (t * 0.38 + i * 0.14) % 1;
+    const v = -EDGE + p * EDGE * 2;
+    const edges: [number, number][] = [
+      [v, -EDGE],
+      [v, EDGE],
+      [-EDGE, v],
+      [EDGE, v],
+    ];
+    edges.forEach(([x, y], k) => {
+      out.push(
+        <polygon
+          key={`b${i}-${k}`}
+          points={asPoints(
+            [
+              [x, y, 1.25],
+              [x + 0.45, y, 1.25],
+              [x + 0.45, y + 0.45, 1.25],
+              [x, y + 0.45, 1.25],
+            ],
+            U,
+            map,
+          )}
+          fill={C.glow}
+        />,
       );
-    })}
-  </div>
-);
+    });
+  }
+
+  return <g>{out}</g>;
+};

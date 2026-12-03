@@ -1,18 +1,32 @@
 export const C = {
-  bg: '#07090f',
-  board: '#0e2a20',
-  boardLine: '#123a2b',
-  trace: '#1d5c43',
-  pin: '#c9a227',
-  pkg: '#232838',
-  pkgHi: '#39405a',
-  pkgLo: '#12151f',
-  die: '#0b0d14',
-  dieHi: '#2a3048',
-  core: '#1f7a5c',
-  coreHi: '#3ee0a4',
-  bit: '#7cffd4',
-  glow: '#7cffd4',
-  text: '#f2f7ff',
-  dim: '#7d8798',
+  bgTop: '#151b24',
+  bgBottom: '#06080b',
+  panel: '#0d1117',
+  line: '#1c2431',
+
+  accent: '#ffb03a',
+  accent2: '#5eead4',
+
+  white: '#eef3f8',
+  dim: '#818c9b',
+
+  pcb: '#2b8f66',
+  pcbSide: '#14402e',
+  pcbDark: '#0f3325',
+
+  pkgTop: '#808b9c',
+  pkgRight: '#4d5665',
+  pkgLeft: '#333b47',
+
+  pin: '#e0a93f',
+  pinDark: '#8f6a1e',
+
+  die: '#232a34',
+  dieHi: '#39424f',
+  core: '#2fbf8a',
+  coreOff: '#0f3b30',
+
+  glow: '#5eead4',
 } as const;
+
+export const FONT = "'Silkscreen', monospace";
