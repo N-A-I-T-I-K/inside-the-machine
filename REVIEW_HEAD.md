@@ -23,7 +23,11 @@ Find the smallest edit that fixes a real problem, and nothing else.
 - Never round coordinates to 1 decimal.
 - No blur, glow, boxShadow or filter on the art.
 - Camera math lives in JS (camMap), applied per point, never in viewBox.
-- Exploded parts lift by `explode * zoom`, so they clear the lens at 9x.
+- Projection is 2:1 isometric: `U = 12` across, `ZU = 13` per unit of height.
+  Do not propose a 30-degree or any non-2:1 projection.
+- Geometry goes through `raster.tsx` / `iso.ts`, snapped to `SNAP = 2`. Never
+  hand-place a shape or a point string outside those files.
+- Exploded parts lift by `explode * 5 * zoom`, so they clear the lens deep in.
 - Text is Silkscreen only, embedded by @font-face + delayRender.
 - No narration, no voice. Music only.
 - Facts must be checkable. Invented numbers are P0.
@@ -34,9 +38,9 @@ Find the smallest edit that fixes a real problem, and nothing else.
 One block per finding, nothing else before or after:
 
 ```
-P0 src/pixel/Cpu.tsx - <what is wrong>
-FIND:    const L = explode * 5 * zoom;
-REPLACE: const L = explode * 4 * zoom;
+P0 src/pixel/Scale.tsx - <what is wrong>
+FIND:    SCHEMATIC / NOT TO SCALE
+REPLACE: SCHEMATIC on line 1, NOT TO SCALE on line 2
 
 P1 src/Machine.tsx - <what is wrong>
 FIND:    <exact current line>
