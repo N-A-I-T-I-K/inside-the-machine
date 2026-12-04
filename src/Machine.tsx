@@ -27,7 +27,7 @@ import {C} from './pixel/palette';
 import {loadPixelFont} from './pixel/Font';
 
 /** Drop a royalty-free track in public/music/ and put its path here. null = silent. */
-const MUSIC: string | null = null;
+const MUSIC: string | null = 'music/track.mp3';
 
 /** Home-shot zoom. The HUD multiplier is zoom / HOME_Z, so home reads x1.0. */
 const HOME_Z = 1.5;
