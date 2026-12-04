@@ -49,36 +49,51 @@ in isolation.
 
 ## 3. What exists today
 
-Six stages, one camera move each, exponential zoom between them:
+Seven stages, uneven lengths, exponential zoom between them. `HOME_Z = 1.5`, so
+home reads x1.0 on the HUD and the deepest shot reads x35.
 
 | Frames | Zoom | HUD | Headline | What the camera is on |
 |---|---|---|---|---|
-| 0–150 | 1x | 5.0 GHZ | HOW A CPU THINKS? | whole board, home shot |
-| 150–380 | 1.9x | 1,700 CONTACTS | PACKAGE | package + gold contact pads |
-| 380–640 | 2.2x | 3 NM | THE LID LIFTS | lid explodes up, die exposed |
-| 640–880 | 4.5x | 4 CORES | CORE | four cores, cells flickering |
-| 880–1080 | 9x | 0.2 NS | TRANSISTOR | inside one core |
-| 1080–1200 | 1x | 5.0 GHZ | ALL IT DOES / IS SWITCH | pull back to home |
+| 0–130 | 1.5 → 1.6 | 5.0 GHZ | HOW A CPU THINKS? | home shot, whole board, slow drift |
+| 130–290 | 2.7 → 2.9 | 1,700 CONTACTS | PACKAGE | package + gold contact pads |
+| 290–450 | 2.3 → 2.5 | 3 NM | THE LID LIFTS | lid explodes up, die exposed |
+| 450–640 | 5.5 → 5.9 | 4 CORES | CORE | one core, cells flickering |
+| 640–840 | 14 → 16 | 0.2 NS | TRANSISTOR | logic gates inside one core |
+| 840–1030 | 28 → 52 | 0.2 NS | ON OR OFF | one transistor, gate opens and shuts |
+| 1115–1200 | 1.5 → 1.56 | 5.0 GHZ | ALL IT DOES IS SWITCH | pull back to home |
+
+Frames 1115+ also carry the end card: `EPISODE 2 / JET ENGINE / FOLLOW FOR MORE`.
+
+Cameras are authored in world coordinates with
+`look(x, y, z, zoom, dy, dx)`; `dx`/`dy` offset the target on screen. Each stage
+has a `to` pose so every hold drifts instead of parking, and move lengths vary
+(52, 34, 48, 88, 40, 85) so the cut has a build.
 
 The clock waveform at the bottom stretches as the shot slows: `stretch` maps
-zoom 1→9 to 1→5, and the electron animation uses a separate "screen time" array
-that is integrated from zoom, so electrons crawl when we are deep inside.
+depth 0→1 to 1→5, and the electron animation uses a separate "screen time" array
+integrated from zoom, so electrons crawl when we are deep inside.
+
+Music is wired: `MUSIC = 'music/track.mp3'` in `Machine.tsx`, faded in over 30
+frames and out over the last 45. `public/music/track.mp3` is a 40.0 s,
+712,810-byte track supplied by the author.
 
 ### File map
 
 | File | Owns |
 |---|---|
-| `src/Machine.tsx` | Timeline. `STAGES` = camera, HUD copy, headline, callouts. |
+| `src/Machine.tsx` | Timeline. `STAGES` = camera, HUD copy, headline, callouts. Music, end card. |
 | `src/Root.tsx` | Composition size, fps, duration. |
-| `src/pixel/iso.ts` | Isometric projection, `U`, `SNAP`, `box()`, `ring()`, `project()`. |
+| `src/pixel/iso.ts` | 2:1 isometric projection, `U`, `ZU`, `SNAP`, `box()`, `ring()`, `project()`. |
+| `src/pixel/raster.tsx` | The rasteriser: draws every face through a 2 px grid. This is the pixel look. |
 | `src/pixel/Camera.tsx` | `Cam {cx, cy, zoom}`, `lerp`, `camMap(cam)`. |
-| `src/pixel/Cpu.tsx` | The machine: platform, board, package, pins, die, 4 cores, cells, lid, explode. |
+| `src/pixel/Cpu.tsx` | The machine: platform, board, package, contact pads, die, 4 cores, cells, lid, explode, transistor detail, `focusOn`/`focusXY`. |
+| `src/pixel/Dust.tsx` | Depth dust motes that drift with the camera. |
 | `src/pixel/Bits.tsx` | Electrons on the board edge. |
 | `src/pixel/Hud.tsx` | Top-left value+unit+multiplier, top-right counter. |
 | `src/pixel/Title.tsx` | Two-line headline, line 2 accented. |
-| `src/pixel/Callout.tsx` | Leader line + two-line label, clamped to frame. |
+| `src/pixel/Callout.tsx` | Leader line + label plate (`#06080b`, 2 px `accent2`), clamped to frame. |
 | `src/pixel/Wave.tsx` | Bottom clock signal. |
-| `src/pixel/Scale.tsx` | Bottom-left scale bar, label per stage. |
+| `src/pixel/Scale.tsx` | Bottom-left scale bar, stacked `SCHEMATIC` / `NOT TO SCALE` when non-physical. |
 | `src/pixel/Label.tsx` | `PixelText`, the only text primitive. |
 | `src/pixel/Font.ts` | Silkscreen via `@font-face`, held with `delayRender`. |
 | `src/pixel/palette.ts` | Every colour. |
@@ -86,14 +101,17 @@ that is integrated from zoom, so electrons crawl when we are deep inside.
 
 ### Current numbers
 
-`U = 14` screen px per world unit. `SNAP = 2`. Board 18x18 units, height 1.2.
-Package 10x10, height 2.2. Die 4.6. Core 2.05. Transistor cell 0.17, pitch 0.215
-— so at 1x a cell is about 2x3 px, at 9x about 21x27 px.
+`U = 12` screen px per world unit across (2:1 iso), `ZU = 13` per unit of height,
+`SNAP = 2`. Board 18x18 units, height 1.2. Package 10x10, height 2.2. Lid 8.6.
+Die 4.6. Core 2.05. Cell 0.17, pitch 0.215 — so at home a cell is about 2x3 px,
+at the deepest shot about 50x75 px.
 
 ## 4. Constraints that are not negotiable
 
-1. No `viewBox` camera. `camMap` only.
-2. No 1-decimal coordinates. Points snap to `SNAP`.
+1. No `viewBox` camera. `camMap` only. The art `<svg>` viewBox stays exactly
+   `0 0 720 1280`; zoom is a JS transform applied to every point before drawing.
+2. No 1-decimal coordinates. Points snap to `SNAP = 2`, and only through
+   `raster.tsx` / `iso.ts` — never hand-place a shape.
 3. The exploded lid lifts by `explode * 5 * zoom`, not a fixed world height. A
    fixed lift leaves the lid hanging over the lens at 9x and fills the frame
    with a grey slab. This already happened.
@@ -117,46 +135,45 @@ Package 10x10, height 2.2. Die 4.6. Core 2.05. Transistor cell 0.17, pitch 0.215
 7. 720x1280, 30 fps, 1200 frames. Other sizes mean fractional upscaling, which
    softens the pixels.
 
-## 5. What I think is weak. Be blunt if I am wrong.
+## 5. Round 1 review — what changed (commit `41be03f`)
 
-1. **The art reads as flat low-poly, not as authored pixel art.** Each box is
-   three flat tones and no outline. There is no dithering, no 1-px edge
-   highlight, no palette ramp, no texture. It is crisp, but it has no
-   character — it looks like vector art drawn with square corners, which is
-   exactly what the reference videos are not.
-2. **Stage 5 is static.** Frames 880–1080 sit on one 9x shot; the only motion is
-   the cell pattern changing on a `% 11 < 3` hash every 3 frames. It reads as
-   noise, not as logic gates switching.
-3. **Every push lands dead centre.** `cx` is 360 in all six stages. The camera
-   only changes zoom and `cy`. There is no lateral drift, no parallax, so the
-   moves feel like a slider rather than a camera.
-4. **The HUD multiplier is invented.** `Math.round(cam.zoom * 1000)` prints
-   `x1000` at the home shot and `x9000` at the deepest. It means nothing, and it
-   contradicts rule 6 in spirit.
-5. **The home shot still has a dead band** between the chip's near corner and
-   the waveform. A scale bar was added there; it is not enough.
-6. **No audio exists.** `src/` contains no music import; `public/music/` holds
-   only a README. The 40 s is currently silent.
-7. **All six stages are equal length** (~6.7 s). A cut this even has no build.
+Claude's rewrite replaced 12 files. What it fixed, against the list that was
+sent:
 
-## 6. What I want from you, in priority order
+| Was weak | Now |
+|---|---|
+| Art read as flat low-poly | `raster.tsx` draws every face on a 2 px grid, with edge highlight, ramp and outline pass. |
+| 9x stage was static | Split into two stages: TRANSISTOR (14→16) and ON OR OFF (28→52), with the focus gate visibly opening and shutting. |
+| Every push landed dead centre | Cameras authored with `look()` in world coordinates, each stage drifts to a `to` pose, 7 uneven cuts. |
+| HUD multiplier was invented | It is now `zoom / HOME_Z`, so home honestly reads x1.0. |
+| Dead band in the home shot | `Dust.tsx` fills the empty space with drifting motes. |
+| No audio | `MUSIC = 'music/track.mp3'`, user-supplied 40 s track, faded in/out. |
 
-1. Make the machine read as pixel art rather than flat vector polygons. Say
-   exactly what to add — outline pass, ramp, dither, bevel — and in which file.
-2. Fix the 9x stage so it moves and so the cells read as switching logic.
-3. Give the camera lateral drift and varied move lengths so it stops feeling
-   like a zoom slider.
-4. Decide the HUD multiplier's honest meaning, or remove it.
-5. Close the dead band in the home shot.
+Follow-up fixes applied after stills were inspected:
 
-Keep `iso.ts` and `Camera.tsx` contracts intact unless you are replacing them
-whole. If you change `U`, `SNAP`, or `ORIGIN`, say so loudly — every callout
-coordinate and every stage `cy` depends on them.
+- `Scale.tsx` stacks `SCHEMATIC` / `NOT TO SCALE` on two lines instead of overflowing.
+- `Callout.tsx` got a dark label plate (2 px `accent2` border) for readability, plus a wrapper fix (`width: W, height: H`) — without it the `right:` anchor measured from a zero-width parent and pushed the f0900 label off-screen.
+- `Cpu.tsx` darkens the board by zoom (`mixHex`, `PCB_DEEP`) so the core stage is not a flat green wall.
+
+## 6. What is still open
+
+1. Three `machine-1440.mp4` artifacts have been downloaded to `out/renders/`
+   (39.9 MB, 41.5 MB, 41.5 MB). Which of them actually carry an audio stream is
+   **not yet checked**. The workflow uses `-map 0:a?`, so a silent render still
+   succeeds — audio has to be verified, not assumed.
+2. `claude files 2/` holds Episode 2 source from Claude (`Engine.tsx`,
+   `EngineScene.tsx`, `timeline.ts`, `Root.tsx`, `Machine.tsx`, `Cpu.tsx`,
+   `engine.mp3`, `engine-preview.png`). Untracked, not reviewed, not merged.
+3. The last two stages share `0.2 NS`; only the headline and counter change.
+   Deliberate, but worth a look once Episode 2 proves the template.
 
 ## 7. After this
 
-- Music: one royalty-free track, cut to the 40 s.
-- Thumbnail and upload copy already drafted (`UPLOAD.md`).
+- Episode 1 is code-complete and pushed (`84a4436`). What remains is verifying
+  the CI artifact's audio, then uploading.
+- Thumbnail and upload copy drafted (`UPLOAD.md`).
 - Episode 2 is a jet engine: same skeleton, new machine component, same HUD.
+  Claude's draft files are sitting in `claude files 2/` and have not been
+  reviewed or merged. That is the next session's job.
 - The long game is a template where a new episode is one new file plus a
   `STAGES` table.

@@ -58,36 +58,51 @@ in isolation.
 
 ## 3. What exists today
 
-Six stages, one camera move each, exponential zoom between them:
+Seven stages, uneven lengths, exponential zoom between them. `HOME_Z = 1.5`, so
+home reads x1.0 on the HUD and the deepest shot reads x35.
 
 | Frames | Zoom | HUD | Headline | What the camera is on |
 |---|---|---|---|---|
-| 0–150 | 1x | 5.0 GHZ | HOW A CPU THINKS? | whole board, home shot |
-| 150–380 | 1.9x | 1,700 CONTACTS | PACKAGE | package + gold contact pads |
-| 380–640 | 2.2x | 3 NM | THE LID LIFTS | lid explodes up, die exposed |
-| 640–880 | 4.5x | 4 CORES | CORE | four cores, cells flickering |
-| 880–1080 | 9x | 0.2 NS | TRANSISTOR | inside one core |
-| 1080–1200 | 1x | 5.0 GHZ | ALL IT DOES / IS SWITCH | pull back to home |
+| 0–130 | 1.5 → 1.6 | 5.0 GHZ | HOW A CPU THINKS? | home shot, whole board, slow drift |
+| 130–290 | 2.7 → 2.9 | 1,700 CONTACTS | PACKAGE | package + gold contact pads |
+| 290–450 | 2.3 → 2.5 | 3 NM | THE LID LIFTS | lid explodes up, die exposed |
+| 450–640 | 5.5 → 5.9 | 4 CORES | CORE | one core, cells flickering |
+| 640–840 | 14 → 16 | 0.2 NS | TRANSISTOR | logic gates inside one core |
+| 840–1030 | 28 → 52 | 0.2 NS | ON OR OFF | one transistor, gate opens and shuts |
+| 1115–1200 | 1.5 → 1.56 | 5.0 GHZ | ALL IT DOES IS SWITCH | pull back to home |
+
+Frames 1115+ also carry the end card: `EPISODE 2 / JET ENGINE / FOLLOW FOR MORE`.
+
+Cameras are authored in world coordinates with
+`look(x, y, z, zoom, dy, dx)`; `dx`/`dy` offset the target on screen. Each stage
+has a `to` pose so every hold drifts instead of parking, and move lengths vary
+(52, 34, 48, 88, 40, 85) so the cut has a build.
 
 The clock waveform at the bottom stretches as the shot slows: `stretch` maps
-zoom 1→9 to 1→5, and the electron animation uses a separate "screen time" array
-that is integrated from zoom, so electrons crawl when we are deep inside.
+depth 0→1 to 1→5, and the electron animation uses a separate "screen time" array
+integrated from zoom, so electrons crawl when we are deep inside.
+
+Music is wired: `MUSIC = 'music/track.mp3'` in `Machine.tsx`, faded in over 30
+frames and out over the last 45. `public/music/track.mp3` is a 40.0 s,
+712,810-byte track supplied by the author.
 
 ### File map
 
 | File | Owns |
 |---|---|
-| `src/Machine.tsx` | Timeline. `STAGES` = camera, HUD copy, headline, callouts. |
+| `src/Machine.tsx` | Timeline. `STAGES` = camera, HUD copy, headline, callouts. Music, end card. |
 | `src/Root.tsx` | Composition size, fps, duration. |
-| `src/pixel/iso.ts` | Isometric projection, `U`, `SNAP`, `box()`, `ring()`, `project()`. |
+| `src/pixel/iso.ts` | 2:1 isometric projection, `U`, `ZU`, `SNAP`, `box()`, `ring()`, `project()`. |
+| `src/pixel/raster.tsx` | The rasteriser: draws every face through a 2 px grid. This is the pixel look. |
 | `src/pixel/Camera.tsx` | `Cam {cx, cy, zoom}`, `lerp`, `camMap(cam)`. |
-| `src/pixel/Cpu.tsx` | The machine: platform, board, package, pins, die, 4 cores, cells, lid, explode. |
+| `src/pixel/Cpu.tsx` | The machine: platform, board, package, contact pads, die, 4 cores, cells, lid, explode, transistor detail, `focusOn`/`focusXY`. |
+| `src/pixel/Dust.tsx` | Depth dust motes that drift with the camera. |
 | `src/pixel/Bits.tsx` | Electrons on the board edge. |
 | `src/pixel/Hud.tsx` | Top-left value+unit+multiplier, top-right counter. |
 | `src/pixel/Title.tsx` | Two-line headline, line 2 accented. |
-| `src/pixel/Callout.tsx` | Leader line + two-line label, clamped to frame. |
+| `src/pixel/Callout.tsx` | Leader line + label plate (`#06080b`, 2 px `accent2`), clamped to frame. |
 | `src/pixel/Wave.tsx` | Bottom clock signal. |
-| `src/pixel/Scale.tsx` | Bottom-left scale bar, label per stage. |
+| `src/pixel/Scale.tsx` | Bottom-left scale bar, stacked `SCHEMATIC` / `NOT TO SCALE` when non-physical. |
 | `src/pixel/Label.tsx` | `PixelText`, the only text primitive. |
 | `src/pixel/Font.ts` | Silkscreen via `@font-face`, held with `delayRender`. |
 | `src/pixel/palette.ts` | Every colour. |
@@ -95,14 +110,17 @@ that is integrated from zoom, so electrons crawl when we are deep inside.
 
 ### Current numbers
 
-`U = 14` screen px per world unit. `SNAP = 2`. Board 18x18 units, height 1.2.
-Package 10x10, height 2.2. Die 4.6. Core 2.05. Transistor cell 0.17, pitch 0.215
-— so at 1x a cell is about 2x3 px, at 9x about 21x27 px.
+`U = 12` screen px per world unit across (2:1 iso), `ZU = 13` per unit of height,
+`SNAP = 2`. Board 18x18 units, height 1.2. Package 10x10, height 2.2. Lid 8.6.
+Die 4.6. Core 2.05. Cell 0.17, pitch 0.215 — so at home a cell is about 2x3 px,
+at the deepest shot about 50x75 px.
 
 ## 4. Constraints that are not negotiable
 
-1. No `viewBox` camera. `camMap` only.
-2. No 1-decimal coordinates. Points snap to `SNAP`.
+1. No `viewBox` camera. `camMap` only. The art `<svg>` viewBox stays exactly
+   `0 0 720 1280`; zoom is a JS transform applied to every point before drawing.
+2. No 1-decimal coordinates. Points snap to `SNAP = 2`, and only through
+   `raster.tsx` / `iso.ts` — never hand-place a shape.
 3. The exploded lid lifts by `explode * 5 * zoom`, not a fixed world height. A
    fixed lift leaves the lid hanging over the lens at 9x and fills the frame
    with a grey slab. This already happened.
@@ -126,47 +144,46 @@ Package 10x10, height 2.2. Die 4.6. Core 2.05. Transistor cell 0.17, pitch 0.215
 7. 720x1280, 30 fps, 1200 frames. Other sizes mean fractional upscaling, which
    softens the pixels.
 
-## 5. What I think is weak. Be blunt if I am wrong.
+## 5. Round 1 review — what changed (commit `41be03f`)
 
-1. **The art reads as flat low-poly, not as authored pixel art.** Each box is
-   three flat tones and no outline. There is no dithering, no 1-px edge
-   highlight, no palette ramp, no texture. It is crisp, but it has no
-   character — it looks like vector art drawn with square corners, which is
-   exactly what the reference videos are not.
-2. **Stage 5 is static.** Frames 880–1080 sit on one 9x shot; the only motion is
-   the cell pattern changing on a `% 11 < 3` hash every 3 frames. It reads as
-   noise, not as logic gates switching.
-3. **Every push lands dead centre.** `cx` is 360 in all six stages. The camera
-   only changes zoom and `cy`. There is no lateral drift, no parallax, so the
-   moves feel like a slider rather than a camera.
-4. **The HUD multiplier is invented.** `Math.round(cam.zoom * 1000)` prints
-   `x1000` at the home shot and `x9000` at the deepest. It means nothing, and it
-   contradicts rule 6 in spirit.
-5. **The home shot still has a dead band** between the chip's near corner and
-   the waveform. A scale bar was added there; it is not enough.
-6. **No audio exists.** `src/` contains no music import; `public/music/` holds
-   only a README. The 40 s is currently silent.
-7. **All six stages are equal length** (~6.7 s). A cut this even has no build.
+Claude's rewrite replaced 12 files. What it fixed, against the list that was
+sent:
 
-## 6. What I want from you, in priority order
+| Was weak | Now |
+|---|---|
+| Art read as flat low-poly | `raster.tsx` draws every face on a 2 px grid, with edge highlight, ramp and outline pass. |
+| 9x stage was static | Split into two stages: TRANSISTOR (14→16) and ON OR OFF (28→52), with the focus gate visibly opening and shutting. |
+| Every push landed dead centre | Cameras authored with `look()` in world coordinates, each stage drifts to a `to` pose, 7 uneven cuts. |
+| HUD multiplier was invented | It is now `zoom / HOME_Z`, so home honestly reads x1.0. |
+| Dead band in the home shot | `Dust.tsx` fills the empty space with drifting motes. |
+| No audio | `MUSIC = 'music/track.mp3'`, user-supplied 40 s track, faded in/out. |
 
-1. Make the machine read as pixel art rather than flat vector polygons. Say
-   exactly what to add — outline pass, ramp, dither, bevel — and in which file.
-2. Fix the 9x stage so it moves and so the cells read as switching logic.
-3. Give the camera lateral drift and varied move lengths so it stops feeling
-   like a zoom slider.
-4. Decide the HUD multiplier's honest meaning, or remove it.
-5. Close the dead band in the home shot.
+Follow-up fixes applied after stills were inspected:
 
-Keep `iso.ts` and `Camera.tsx` contracts intact unless you are replacing them
-whole. If you change `U`, `SNAP`, or `ORIGIN`, say so loudly — every callout
-coordinate and every stage `cy` depends on them.
+- `Scale.tsx` stacks `SCHEMATIC` / `NOT TO SCALE` on two lines instead of overflowing.
+- `Callout.tsx` got a dark label plate (2 px `accent2` border) for readability, plus a wrapper fix (`width: W, height: H`) — without it the `right:` anchor measured from a zero-width parent and pushed the f0900 label off-screen.
+- `Cpu.tsx` darkens the board by zoom (`mixHex`, `PCB_DEEP`) so the core stage is not a flat green wall.
+
+## 6. What is still open
+
+1. Three `machine-1440.mp4` artifacts have been downloaded to `out/renders/`
+   (39.9 MB, 41.5 MB, 41.5 MB). Which of them actually carry an audio stream is
+   **not yet checked**. The workflow uses `-map 0:a?`, so a silent render still
+   succeeds — audio has to be verified, not assumed.
+2. `claude files 2/` holds Episode 2 source from Claude (`Engine.tsx`,
+   `EngineScene.tsx`, `timeline.ts`, `Root.tsx`, `Machine.tsx`, `Cpu.tsx`,
+   `engine.mp3`, `engine-preview.png`). Untracked, not reviewed, not merged.
+3. The last two stages share `0.2 NS`; only the headline and counter change.
+   Deliberate, but worth a look once Episode 2 proves the template.
 
 ## 7. After this
 
-- Music: one royalty-free track, cut to the 40 s.
-- Thumbnail and upload copy already drafted (`UPLOAD.md`).
+- Episode 1 is code-complete and pushed (`84a4436`). What remains is verifying
+  the CI artifact's audio, then uploading.
+- Thumbnail and upload copy drafted (`UPLOAD.md`).
 - Episode 2 is a jet engine: same skeleton, new machine component, same HUD.
+  Claude's draft files are sitting in `claude files 2/` and have not been
+  reviewed or merged. That is the next session's job.
 - The long game is a template where a new episode is one new file plus a
   `STAGES` table.
 
@@ -196,20 +213,24 @@ export const RemotionRoot: React.FC = () => (
 import React, {useEffect, useMemo, useState} from 'react';
 import {
   AbsoluteFill,
+  Audio,
   continueRender,
   delayRender,
   Easing,
   interpolate,
   spring,
+  staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
 import {Cam, camMap, lerp} from './pixel/Camera';
-import {Cpu} from './pixel/Cpu';
+import {Cpu, CELL_Z, focusOn, focusXY} from './pixel/Cpu';
 import {Bits} from './pixel/Bits';
+import {Dust} from './pixel/Dust';
 import {Hud, HudCount} from './pixel/Hud';
 import {Title} from './pixel/Title';
 import {Callout} from './pixel/Callout';
+import {PixelText} from './pixel/Label';
 import {Wave} from './pixel/Wave';
 import {Scale} from './pixel/Scale';
 import {project} from './pixel/iso';
@@ -217,7 +238,17 @@ import {H, W} from './pixel/grid';
 import {C} from './pixel/palette';
 import {loadPixelFont} from './pixel/Font';
 
-const MOVE = 45;
+/** Drop a royalty-free track in public/music/ and put its path here. null = silent. */
+const MUSIC: string | null = 'music/track.mp3';
+
+/** Home-shot zoom. The HUD multiplier is zoom / HOME_Z, so home reads x1.0. */
+const HOME_Z = 1.5;
+
+/** Author a camera in world coordinates. dx/dy shift the target off-centre (screen px). */
+const look = (x: number, y: number, z: number, zoom: number, dy = 0, dx = 0): Cam => {
+  const p = project(x, y, z);
+  return {cx: p.x - dx / zoom, cy: p.y - dy / zoom, zoom};
+};
 
 type CalloutSpec = {
   x: number;
@@ -228,101 +259,119 @@ type CalloutSpec = {
   lines: string[];
   /** Anchor rides with the exploded package when true. */
   lift?: boolean;
+  /** Label follows the focus transistor's state. */
+  focus?: boolean;
 };
 
 type Stage = {
+  /** Frame the camera arrives. Headline and HUD change here. */
   at: number;
+  /** Frames of travel before `at`. Varies per stage so the cut has a build. */
+  move: number;
   cam: Cam;
+  /** Pose reached by the end of the hold: lateral drift / slow push. */
+  to?: Cam;
   value: string;
   unit: string;
   title: string;
   title2?: string;
   count: string;
-  scale: string;
+  physical: boolean;
   callouts: CalloutSpec[];
 };
 
-const HOME: Cam = {cx: 360, cy: 650, zoom: 1};
+const F = focusXY();
 
-const STAGES: Stage[] = [
-  {at: 0, cam: HOME, value: '5.0', unit: 'GHZ', title: 'HOW A CPU', title2: 'THINKS?', count: 'LIVE', scale: '3 CM', callouts: []},
+export const STAGES: Stage[] = [
   {
-    at: 150,
-    cam: {cx: 360, cy: 646, zoom: 1.9},
-    value: '1,700',
-    unit: 'CONTACTS',
-    title: 'PACKAGE',
-    count: 'LGA 1700',
-    scale: '1 CM',
+    at: 0,
+    move: 0,
+    cam: look(0, 0, 1.8, HOME_Z, 60),
+    to: look(-1.4, 0.6, 1.8, 1.6, 60),
+    value: '5.0', unit: 'GHZ', title: 'HOW A CPU', title2: 'THINKS?', count: 'LIVE', physical: true, callouts: [],
+  },
+  {
+    at: 130,
+    move: 52,
+    cam: look(-2.5, 3.6, 2.2, 2.7, 20),
+    to: look(2.5, 3.6, 2.2, 2.9, 20),
+    value: '1,700', unit: 'CONTACTS', title: 'PACKAGE', count: 'LGA 1700', physical: true,
     callouts: [{x: -5, y: 5, z: 1.2, lift: true, dx: -205, dy: -130, lines: ['PACKAGE', '1,700 CONTACTS']}],
   },
   {
-    at: 380,
-    cam: {cx: 360, cy: 636, zoom: 2.2},
-    value: '3',
-    unit: 'NM',
-    title: 'THE LID LIFTS',
-    count: 'ONE DIE',
-    scale: '1.4 CM',
+    at: 290,
+    move: 34,
+    cam: look(0, 0, 3.4, 2.3, 60),
+    to: look(0, 0, 3.0, 2.5, 60),
+    value: '3', unit: 'NM', title: 'THE LID LIFTS', count: 'ONE DIE', physical: true,
     callouts: [{x: -2.3, y: 2.3, z: 1.65, dx: 190, dy: 120, lines: ['DIE', 'PURE SILICON']}],
   },
   {
+    at: 450,
+    move: 48,
+    cam: look(-0.7, -0.7, CELL_Z, 5.5),
+    to: look(0.7, 0.7, CELL_Z, 5.9),
+    value: '4', unit: 'CORES', title: 'CORE', count: 'X86', physical: true,
+    callouts: [{x: -2.15, y: 2.15, z: CELL_Z, dx: -200, dy: -120, lines: ['ONE CORE', 'ONE JOB']}],
+  },
+  {
     at: 640,
-    cam: {cx: 360, cy: 612, zoom: 4.5},
-    value: '4',
-    unit: 'CORES',
-    title: 'CORE',
-    count: 'X86',
-    scale: '7 MM',
-    callouts: [{x: -2.15, y: 2.15, z: 1.77, dx: -200, dy: -120, lines: ['ONE CORE', 'ONE JOB']}],
+    move: 88,
+    cam: look(0.6, 0.2, CELL_Z, 14),
+    to: look(1.5, 1.5, CELL_Z, 16),
+    value: '0.2', unit: 'NS', title: 'TRANSISTOR', count: '3 BILLION', physical: false,
+    callouts: [{x: 1.4, y: 0.4, z: CELL_Z, dx: 170, dy: 190, lines: ['LOGIC GATES', 'ALWAYS SWITCHING']}],
   },
   {
-    at: 880,
-    cam: {cx: 360, cy: 605, zoom: 9},
-    value: '0.2',
-    unit: 'NS',
-    title: 'TRANSISTOR',
-    count: '3 BILLION',
-    scale: '3 MM',
-    callouts: [{x: -2.15, y: 2.15, z: 1.77, dx: 175, dy: 205, lines: ['ON = 1', 'OFF = 0']}],
+    at: 840,
+    move: 40,
+    cam: look(F.x, F.y, CELL_Z, 28, 40),
+    to: look(F.x, F.y, CELL_Z, 52, 40),
+    value: '0.2', unit: 'NS', title: 'ON OR OFF', count: '1 OR 0', physical: false,
+    callouts: [{x: F.x, y: F.y, z: CELL_Z, dx: 130, dy: 230, lines: [], focus: true}],
   },
   {
-    at: 1080,
-    cam: HOME,
-    value: '5.0',
-    unit: 'GHZ',
-    title: 'ALL IT DOES',
-    title2: 'IS SWITCH',
-    count: 'LIVE',
-    scale: '3 CM',
-    callouts: [],
+    at: 1115,
+    move: 85,
+    cam: look(0, 0, 1.8, HOME_Z, 60),
+    to: look(0.8, -0.4, 1.8, 1.56, 60),
+    value: '5.0', unit: 'GHZ', title: 'ALL IT DOES', title2: 'IS SWITCH', count: 'LIVE', physical: true, callouts: [],
   },
 ];
 
-function camAt(frame: number, stages: Stage[]): Cam {
-  let prev = stages[0].cam;
-  for (let i = 1; i < stages.length; i++) {
+const ease = Easing.inOut(Easing.cubic);
+const sine = (p: number) => 0.5 - 0.5 * Math.cos(Math.PI * p);
+
+export function camAt(frame: number, stages: Stage[]): Cam {
+  let cur = stages[0];
+  for (let i = 0; i < stages.length; i++) {
     const s = stages[i];
-    const start = s.at - MOVE;
-    if (frame < start) return prev;
-    if (frame < s.at) {
-      const p = interpolate(frame, [start, s.at], [0, 1], {
-        easing: Easing.inOut(Easing.cubic),
-        extrapolateLeft: 'clamp',
-        extrapolateRight: 'clamp',
-      });
-      return {
-        cx: lerp(prev.cx, s.cam.cx, p),
-        cy: lerp(prev.cy, s.cam.cy, p),
-        zoom: Math.exp(lerp(Math.log(prev.zoom), Math.log(s.cam.zoom), p)),
-      };
+    const next = stages[i + 1];
+    const holdEnd = next ? next.at - next.move : Infinity;
+    if (frame < s.at) break;
+    cur = s;
+    if (!next || frame < holdEnd) {
+      // hold with drift
+      if (!s.to) return s.cam;
+      const p = sine(Math.min(1, (frame - s.at) / Math.max(1, holdEnd - s.at)));
+      return {cx: lerp(s.cam.cx, s.to.cx, p), cy: lerp(s.cam.cy, s.to.cy, p), zoom: lerp(s.cam.zoom, s.to.zoom, p)};
     }
-    prev = s.cam;
+    if (frame < next.at) {
+      // dive: exponential zoom, and position moved in 1/zoom so the target stays put on screen
+      const from: Cam = s.to ?? s.cam;
+      const p = ease((frame - holdEnd) / next.move);
+      const z = Math.exp(lerp(Math.log(from.zoom), Math.log(next.cam.zoom), p));
+      const dz = 1 / next.cam.zoom - 1 / from.zoom;
+      const q = Math.abs(dz) < 1e-9 ? p : (1 / z - 1 / from.zoom) / dz;
+      return {cx: lerp(from.cx, next.cam.cx, q), cy: lerp(from.cy, next.cam.cy, q), zoom: z};
+    }
   }
-  return prev;
+  const last = cur.to ?? cur.cam;
+  return last;
 }
 
 const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
+const LOGSPAN = Math.log(52 / HOME_Z);
 
 export const Machine: React.FC = () => {
   const frame = useCurrentFrame();
@@ -336,47 +385,53 @@ export const Machine: React.FC = () => {
   }, [handle]);
 
   const cam = camAt(frame, STAGES);
+  const depth = Math.log(Math.max(1, cam.zoom / HOME_Z)) / LOGSPAN; // 0 home .. 1 deepest
 
-  // Screen time, throttled by zoom so the electrons crawl when we are deep inside.
+  // Screen time, throttled by depth so the electrons crawl when we are deep inside.
   const clock = useMemo(() => {
     const out = new Float64Array(durationInFrames);
     let t = 0;
     for (let f = 0; f < durationInFrames; f++) {
-      const speed = interpolate(camAt(f, STAGES).zoom, [1, 9], [1, 0.12], clamp);
-      t += speed / fps;
+      const z = camAt(f, STAGES).zoom;
+      const d = Math.log(Math.max(1, z / HOME_Z)) / LOGSPAN;
+      t += interpolate(d, [0, 1], [1, 0.12], clamp) / fps;
       out[f] = t;
     }
     return out;
   }, [durationInFrames, fps]);
+  const t = clock[Math.min(frame, durationInFrames - 1)];
 
   const idx = STAGES.reduce((acc, s, i) => (frame >= s.at ? i : acc), 0);
   const stage = STAGES[idx];
   const nextAt = STAGES[idx + 1]?.at ?? durationInFrames;
 
   const rise = spring({frame: frame - stage.at, fps, config: {damping: 200, mass: 0.6}});
-  const fade = interpolate(frame, [nextAt - 45, nextAt - 15], [1, 0], clamp);
+  const fade = idx === STAGES.length - 1 ? 1 : interpolate(frame, [nextAt - 45, nextAt - 15], [1, 0], clamp);
   const show = Math.min(rise, fade);
+  const calloutShow = Math.min(spring({frame: frame - stage.at - 12, fps, config: {damping: 200, mass: 0.7}}), fade);
 
-  const calloutShow = Math.min(
-    spring({frame: frame - stage.at - 12, fps, config: {damping: 200, mass: 0.7}}),
-    fade,
-  );
-
-  const explode = interpolate(frame, [300, 385, 1040, 1115], [0, 1, 1, 0], clamp);
+  const explode = interpolate(frame, [272, 345, 1030, 1105], [0, 1, 1, 0], clamp);
   const waveShow = interpolate(frame, [0, 18], [0, 1], clamp);
-  const stretch = interpolate(cam.zoom, [1, 9], [1, 5], clamp);
+  const stretch = interpolate(depth, [0, 1], [1, 5], clamp);
 
+  const mag = cam.zoom / HOME_Z;
+  const magText = mag < 10 ? mag.toFixed(1) : String(Math.round(mag));
+  const on = focusOn(frame);
+
+  const mapper = camMap(cam);
   return (
     <AbsoluteFill style={{background: `linear-gradient(180deg, ${C.bgTop} 0%, ${C.bgBottom} 100%)`, overflow: 'hidden'}}>
-      <svg
-        width={W}
-        height={H}
-        viewBox={`0 0 ${W} ${H}`}
-        shapeRendering="crispEdges"
-        style={{position: 'absolute', inset: 0}}
-      >
-        <Cpu explode={explode} frame={frame} map={camMap(cam)} zoom={cam.zoom} />
-        <Bits t={clock[Math.min(frame, durationInFrames - 1)]} map={camMap(cam)} />
+      {MUSIC ? (
+        <Audio
+          src={staticFile(MUSIC)}
+          volume={(f) => interpolate(f, [0, 30, durationInFrames - 45, durationInFrames], [0, 1, 1, 0], clamp)}
+        />
+      ) : null}
+
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} shapeRendering="crispEdges" style={{position: 'absolute', inset: 0}}>
+        <Dust cam={cam} home={HOME_Z} />
+        <Cpu explode={explode} frame={frame} map={mapper} zoom={cam.zoom} />
+        <Bits t={t} map={mapper} />
       </svg>
 
       <AbsoluteFill
@@ -387,8 +442,7 @@ export const Machine: React.FC = () => {
       />
 
       <Title line1={stage.title} line2={stage.title2} show={show} />
-
-      <Hud value={stage.value} unit={stage.unit} zoom={Math.round(cam.zoom * 1000)} count={stage.count} show={Math.min(1, fade)} />
+      <Hud value={stage.value} unit={stage.unit} mag={magText} count={stage.count} show={Math.min(1, fade)} />
       <HudCount count={stage.count} show={Math.min(1, fade)} />
 
       {stage.callouts.map((c, i) => (
@@ -398,13 +452,21 @@ export const Machine: React.FC = () => {
           cam={cam}
           dx={c.dx}
           dy={c.dy}
-          lines={c.lines}
+          lines={c.focus ? [on ? 'ON = 1' : 'OFF = 0', on ? 'GATE OPEN' : 'GATE SHUT'] : c.lines}
           show={calloutShow}
         />
       ))}
 
-      <Wave frame={frame} stretch={stretch} show={waveShow} />
-      <Scale label={stage.scale} show={Math.min(1, fade)} />
+      {frame >= 1115 ? (
+        <div style={{position:'absolute', left:40, right:40, top:330, textAlign:'center', opacity: interpolate(frame,[1125,1145],[0,1],clamp)}}>
+          <div><PixelText size={32} color={C.white}>EPISODE 2</PixelText></div>
+          <div style={{marginTop:8}}><PixelText size={40} color={C.accent}>JET ENGINE</PixelText></div>
+          <div style={{marginTop:16}}><PixelText size={16} color={C.dim}>FOLLOW FOR MORE</PixelText></div>
+        </div>
+      ) : null}
+
+      <Wave t={t} stretch={stretch} show={waveShow} />
+      <Scale zoom={cam.zoom} physical={stage.physical} show={Math.min(1, fade)} />
 
       <AbsoluteFill
         style={{
@@ -423,12 +485,42 @@ export const Machine: React.FC = () => {
 
 import React from 'react';
 import {C} from './palette';
-import {asPoints, MapPt, U} from './iso';
+import {MapPt, pts} from './iso';
+import {Ink} from './raster';
 
-/** Electrons running around the board traces. `t` is seconds of screen time. */
+/**
+ * Data on the board. Electrons run the board edge; four cables run off the
+ * board and out of frame so the signal visibly comes from somewhere.
+ * `t` is seconds of screen time.
+ */
 export const Bits: React.FC<{t: number; map: MapPt}> = ({t, map}) => {
-  const out: React.ReactNode[] = [];
+  const ink = new Ink();
   const EDGE = 8.6;
+  const q = (x: number, y: number, z: number, s: number, fill: string) =>
+    ink.poly(
+      pts(
+        [
+          [x, y, z],
+          [x + s, y, z],
+          [x + s, y + s, z],
+          [x, y + s, z],
+        ],
+        map,
+      ),
+      fill,
+    );
+
+  // cables (drawn first so electrons sit on top)
+  const lanes = [-3, -1, 1, 3];
+  lanes.forEach((l, k) => {
+    ink.line(pts([[9, l, 0.6], [44, l, 0.6]], map), '#1a2433');
+    ink.line(pts([[l, 9, 0.6], [l, 44, 0.6]], map), '#1a2433');
+    for (let n = 0; n < 5; n++) {
+      const p = 9.6 + ((t * 6 + n * 7 + k * 2.3) % 35);
+      q(p, l - 0.15, 0.6, 0.45, C.accent2);
+      q(l - 0.15, p, 0.6, 0.45, C.accent2);
+    }
+  });
 
   for (let i = 0; i < 7; i++) {
     const p = (t * 0.38 + i * 0.14) % 1;
@@ -439,27 +531,9 @@ export const Bits: React.FC<{t: number; map: MapPt}> = ({t, map}) => {
       [-EDGE, v],
       [EDGE, v],
     ];
-    edges.forEach(([x, y], k) => {
-      out.push(
-        <polygon
-          key={`b${i}-${k}`}
-          points={asPoints(
-            [
-              [x, y, 1.25],
-              [x + 0.45, y, 1.25],
-              [x + 0.45, y + 0.45, 1.25],
-              [x, y + 0.45, 1.25],
-            ],
-            U,
-            map,
-          )}
-          fill={C.glow}
-        />,
-      );
-    });
+    edges.forEach(([x, y]) => q(x, y, 1.25, 0.45, C.glow));
   }
-
-  return <g>{out}</g>;
+  return <g>{ink.render()}</g>;
 };
 
 >>> END FILE
@@ -471,13 +545,15 @@ import {C} from './palette';
 import {Cam, toScreen} from './Camera';
 import {PixelText} from './Label';
 import {H, W} from './grid';
+import {Ink} from './raster';
 
-const BW = 210;
+const BW = 260;
 const PAD = 24;
 
 /**
- * Leader line from a point on the machine out to a label.
- * The end point is clamped inside the frame so labels never fall off screen.
+ * Leader line from a point on the machine out to a label. The line is a
+ * pixel staircase (not a rotated div, which antialiases) and the end point is
+ * clamped inside the frame.
  */
 export const Callout: React.FC<{
   at: {x: number; y: number};
@@ -488,53 +564,38 @@ export const Callout: React.FC<{
   show: number;
 }> = ({at, cam, dx, dy, lines, show}) => {
   const s = toScreen(at, cam);
-
   const ex = Math.max(PAD, Math.min(W - PAD, s.x + dx));
   const ey = Math.max(190, Math.min(H - 260, s.y + dy));
+  const sx = Math.round(s.x / 2) * 2;
+  const sy = Math.round(s.y / 2) * 2;
+  const tx = Math.round((sx + (ex - sx) * show) / 2) * 2;
+  const ty = Math.round((sy + (ey - sy) * show) / 2) * 2;
 
-  const len = Math.hypot(ex - s.x, ey - s.y);
-  const angle = (Math.atan2(ey - s.y, ex - s.x) * 180) / Math.PI;
-
-  const left = Math.max(
-    PAD,
-    Math.min(W - PAD - BW, ex + 12 + BW > W - PAD ? ex - BW - 12 : ex + 12),
-  );
+  const ink = new Ink();
+  ink.line([{x: sx, y: sy}, {x: tx, y: ty}], C.accent2);
+  ink.line([{x: sx, y: sy + 2}, {x: tx, y: ty + 2}], C.accent2);
+  ink.rect(sx - 6, sy - 6, 12, 12, C.line);
+  ink.rect(sx - 4, sy - 4, 8, 8, C.accent2);
 
   return (
-    <div style={{position: 'absolute', left: 0, top: 0, opacity: show}}>
+    <div style={{position: 'absolute', left: 0, top: 0, width: W, height: H, opacity: show}}>
+      <svg width={W} height={H} style={{position: 'absolute', left: 0, top: 0}} shapeRendering="crispEdges">
+        {ink.render()}
+      </svg>
       <div
         style={{
           position: 'absolute',
-          left: s.x,
-          top: s.y,
-          width: len * show,
-          height: 2,
-          background: C.accent2,
-          transform: `rotate(${angle}deg)`,
-          transformOrigin: '0 0',
-        }}
-      />
-      <div
-        style={{
-          position: 'absolute',
-          left: s.x - 4,
-          top: s.y - 4,
-          width: 8,
-          height: 8,
-          background: C.accent2,
-        }}
-      />
-      <div
-        style={{
-          position: 'absolute',
-          left,
-          top: ey - 14,
-          width: BW,
+          top: ey - 20,
+          ...(ex + 12 + BW > W - PAD ? {right: W - (ex - 12)} : {left: ex + 12}),
+          background: '#06080b',
+          border: `2px solid ${C.accent2}`,
+          padding: '6px 12px',
+          whiteSpace: 'nowrap',
         }}
       >
         {lines.map((l, i) => (
-          <div key={i} style={{marginBottom: 2}}>
-            <PixelText size={i === 0 ? 18 : 16} color={i === 0 ? C.white : C.accent}>
+          <div key={i} style={{marginBottom: i === lines.length - 1 ? 0 : 2}}>
+            <PixelText size={i === 0 ? 24 : 16} color={i === 0 ? C.white : C.accent}>
               {l}
             </PixelText>
           </div>
@@ -587,81 +648,123 @@ export {Cpu as Chip} from './Cpu';
 <<< FILE: src\pixel\Cpu.tsx
 
 import React from 'react';
-import {C} from './palette';
-import {asPoints, box, BoxFaces, MapPt, ring, U} from './iso';
+import {C, M, Mat} from './palette';
+import {boxPts, MapPt, Pt, pts, project, ringPts} from './iso';
 import {ORIGIN} from './grid';
+import {Ink} from './raster';
 
-type CubeProps = {
-  x: number;
-  y: number;
-  z: number;
-  w: number;
-  d: number;
-  h: number;
-  top: string;
-  right: string;
-  left: string;
-  map: MapPt;
-  stroke?: string;
+/* ---- model (world units) ------------------------------------------------ */
+const BOARD = {s: 9, h: 1.2};
+const PKG = {s: 5, h: 2.2, z: BOARD.h};
+const LID = {s: 4.3, h: 0.25, z: PKG.z + PKG.h};
+const DIE = {s: 2.3, h: 0.45, z: BOARD.h};
+const CORE = {s: 2.05, h: 0.12, z: DIE.z + DIE.h};
+export const CELL_Z = CORE.z + CORE.h;
+
+export const CORES: [number, number][] = [
+  [-2.15, -2.15],
+  [0.1, -2.15],
+  [-2.15, 0.1],
+  [0.1, 0.1],
+];
+const PINS = Array.from({length: 9}, (_, i) => -4.4 + i * 1.1);
+const CELL = 0.17;
+const PITCH = 0.215;
+const N = 9;
+
+/** The one transistor the last stage zooms into: core 3, cell (4,4). */
+export const FOCUS = {core: 3, i: 4, j: 4};
+export const focusXY = () => ({
+  x: CORES[FOCUS.core][0] + 0.06 + FOCUS.i * PITCH + CELL / 2,
+  y: CORES[FOCUS.core][1] + 0.06 + FOCUS.j * PITCH + CELL / 2,
+});
+const FOCUS_HALF = 24;
+export const focusOn = (frame: number) => Math.floor(frame / FOCUS_HALF) % 2 === 0;
+
+/* ---- logic: every row is a shift register, bits slide one cell per tick ---- */
+const SHIFT = 6;
+const hash = (a: number, b: number) => {
+  let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (h ^ (h >>> 16)) >>> 0;
+};
+const bit = (k: number, j: number, seed: number) => (hash(k + 1000, j * 31 + seed) & 7) < 3;
+
+type CellState = {on: boolean; fresh: boolean};
+const cellState = (i: number, j: number, ci: number, frame: number): CellState => {
+  if (ci === FOCUS.core && i === FOCUS.i && j === FOCUS.j) {
+    const on = focusOn(frame);
+    return {on, fresh: frame % FOCUS_HALF < 3};
+  }
+  const s = Math.floor(frame / SHIFT);
+  const on = bit(i - s, j, ci * 53);
+  const prev = bit(i - s + 1, j, ci * 53);
+  return {on, fresh: frame % SHIFT < 2 && on !== prev};
 };
 
-const Cube: React.FC<CubeProps> = ({x, y, z, w, d, h, top, right, left, map, stroke}) => {
-  const f: BoxFaces = box(x, y, z, w, d, h, U, map);
-  return (
-    <>
-      <polygon points={f.left} fill={left} stroke={stroke} />
-      <polygon points={f.right} fill={right} stroke={stroke} />
-      <polygon points={f.top} fill={top} stroke={stroke} />
-    </>
-  );
-};
+/* ---- drawing helpers ----------------------------------------------------- */
+const up = (p: Pt, n = 2): Pt => ({x: p.x, y: p.y - n});
 
-/** A flat quad on a horizontal plane, used for engravings and cell pixels. */
-const Flat: React.FC<{
-  x: number;
-  y: number;
-  z: number;
-  w: number;
-  d: number;
-  fill: string;
-  map: MapPt;
-}> = ({x, y, z, w, d, fill, map}) => (
-  <polygon
-    points={asPoints(
+function band(ink: Ink, a: Pt, b: Pt, t: number, fill: string) {
+  ink.checker([a, b, up(b, t), up(a, t)], fill, 0);
+}
+
+type Opt = {outline?: boolean; rim?: boolean; shade?: boolean};
+
+function cube(
+  ink: Ink,
+  map: MapPt,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  d: number,
+  h: number,
+  m: Mat,
+  o: Opt = {},
+) {
+  const {outline = true, rim = true, shade = true} = o;
+  const f = boxPts(x, y, z, w, d, h, map);
+  ink.poly(f.left, m.left);
+  ink.poly(f.right, m.right);
+  ink.poly(f.top, m.top);
+
+  if (shade && f.right[0].y - f.right[3].y >= 16) {
+    // contact-shadow dither along the bottom edge of both side faces
+    band(ink, f.right[0], f.right[1], 6, m.left);
+    band(ink, f.left[0], f.left[1], 6, m.line);
+  }
+  if (outline) {
+    ink.line(f.top, m.line, true);
+    ink.line(f.right, m.line, true);
+    ink.line(f.left, m.line, true);
+    if (rim) ink.line([up(f.top[3]), up(f.top[2]), up(f.top[1])], m.hi);
+  }
+}
+
+function flat(ink: Ink, map: MapPt, x: number, y: number, z: number, w: number, d: number, fill: string) {
+  ink.poly(
+    pts(
       [
         [x, y, z],
         [x + w, y, z],
         [x + w, y + d, z],
         [x, y + d, z],
       ],
-      U,
       map,
-    )}
-    fill={fill}
-  />
-);
+    ),
+    fill,
+  );
+}
 
-/* ---- model -------------------------------------------------------------
-   World units. Board 18 wide, package 10, die 4.6, core 2.05.
-   The 26-wide board used to overflow the 720 frame at 1x, which turned every
-   push-in into flat green. Do not grow these without checking the home shot.
-------------------------------------------------------------------------- */
+const path = (map: MapPt, list: [number, number, number][]) => pts(list, map);
 
-const BOARD = {s: 9, h: 1.2};
-const PKG = {s: 5, h: 2.2, z: BOARD.h};
-const LID = {s: 4.3, h: 0.25, z: PKG.z + PKG.h};
-const DIE = {s: 2.3, h: 0.45, z: BOARD.h};
-const CORE = {s: 2.05, h: 0.12, z: DIE.z + DIE.h};
-const CELL_Z = CORE.z + CORE.h;
-
-const CORES: [number, number][] = [
-  [-2.15, -2.15],
-  [0.1, -2.15],
-  [-2.15, 0.1],
-  [0.1, 0.1],
-];
-
-const PINS = Array.from({length: 9}, (_, i) => -4.4 + i * 1.1);
+/* ---- the machine ---------------------------------------------------------- */
+const mixHex = (a: string, b: string, t: number) => {
+  const ch = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  return '#' + [0, 1, 2].map((i) => Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * t).toString(16).padStart(2, '0')).join('');
+};
+const PCB_DEEP: Mat = {hi: '#1d5a42', top: '#0f3a2a', right: '#0b2a1f', left: '#08201a', line: '#041410'};
 
 export const Cpu: React.FC<{explode: number; frame: number; map: MapPt; zoom: number}> = ({
   explode,
@@ -669,89 +772,179 @@ export const Cpu: React.FC<{explode: number; frame: number; map: MapPt; zoom: nu
   map,
   zoom,
 }) => {
-  // Lifted in world units and scaled by zoom, so the lid always clears the
-  // lens. A fixed lift still hangs over the camera at 9x.
+  const ink = new Ink();
+  // Lifted in world units and scaled by zoom, so the lid always clears the lens.
   const L = explode * 5 * zoom;
+  const small = zoom < 2;
+  const deep = zoom >= 12;
+  const detail = zoom < 4; // board texture is clutter once we are inside the die
 
-  const cells: React.ReactNode[] = [];
-  CORES.forEach(([cx, cy], ci) => {
-    for (let i = 0; i < 9; i++) {
-      for (let j = 0; j < 9; j++) {
-        const on = (i * 7 + j * 13 + Math.floor(frame / 3) + ci * 5) % 11 < 3;
-        cells.push(
-          <Flat
-            key={`c${ci}-${i}-${j}`}
-            x={cx + 0.06 + i * 0.215}
-            y={cy + 0.06 + j * 0.215}
-            z={CELL_Z}
-            w={0.17}
-            d={0.17}
-            fill={on ? C.core : C.coreOff}
-            map={map}
-          />,
-        );
+  const td = Math.min(1, Math.max(0, (zoom - 2.5) / 3));
+  const pcb: Mat = {
+    hi: mixHex(M.pcb.hi, PCB_DEEP.hi, td),
+    top: mixHex(M.pcb.top, PCB_DEEP.top, td),
+    right: mixHex(M.pcb.right, PCB_DEEP.right, td),
+    left: mixHex(M.pcb.left, PCB_DEEP.left, td),
+    line: mixHex(M.pcb.line, PCB_DEEP.line, td),
+  };
+
+  /* studio platform: staircase rings */
+  const cy = ORIGIN.y + 6;
+  ink.poly(ringPts(ORIGIN.x, cy, 300, 150, 96, map), '#080b10');
+  ink.line(ringPts(ORIGIN.x, cy, 272, 136, 96, map), C.line, true);
+  ink.line(ringPts(ORIGIN.x, cy, 205, 102, 96, map), '#141b26', true);
+
+  /* board */
+  cube(ink, map, -BOARD.s, -BOARD.s, 0, BOARD.s * 2, BOARD.s * 2, BOARD.h, pcb);
+
+  const zt = BOARD.h;
+  /* traces fan out from the pin rows, with 45-degree jogs */
+  if (detail) PINS.forEach((t, k) => {
+    const j = ((k % 3) - 1) * 0.55;
+    const e = 7.2 + (k % 2) * 0.7;
+    ink.line(path(map, [[t + 0.25, 5.6, zt], [t + 0.25, 6.3, zt], [t + 0.25 + j, 6.3 + Math.abs(j), zt], [t + 0.25 + j, e, zt]]), '#58c796');
+    ink.line(path(map, [[t + 0.25, -5.6, zt], [t + 0.25, -6.3, zt], [t + 0.25 + j, -6.3 - Math.abs(j), zt], [t + 0.25 + j, -e, zt]]), '#1f7a56');
+    ink.line(path(map, [[5.6, t + 0.25, zt], [6.3, t + 0.25, zt], [6.3 + Math.abs(j), t + 0.25 + j, zt], [e, t + 0.25 + j, zt]]), '#58c796');
+    ink.line(path(map, [[-5.6, t + 0.25, zt], [-6.3, t + 0.25, zt], [-6.3 - Math.abs(j), t + 0.25 + j, zt], [-e, t + 0.25 + j, zt]]), '#1f7a56');
+  });
+  /* vias at the trace ends */
+  if (detail) PINS.forEach((t, k) => {
+    const e = 7.2 + (k % 2) * 0.7;
+    const j = ((k % 3) - 1) * 0.55;
+    [[t + 0.25 + j, e], [t + 0.25 + j, -e], [e, t + 0.25 + j], [-e, t + 0.25 + j]].forEach(([vx, vy]) =>
+      flat(ink, map, vx - 0.15, vy - 0.15, zt, 0.3, 0.3, M.gold.top),
+    );
+  });
+
+  /* LGA land grid under the package: the "1,700 contacts" you see once it lifts */
+  for (let i = 0; detail && i < 17; i++) {
+    for (let j = 0; j < 17; j++) {
+      const px = -4.8 + i * 0.6;
+      const py = -4.8 + j * 0.6;
+      if (Math.abs(px) < 2.75 && Math.abs(py) < 2.75) continue;
+      flat(ink, map, px, py, zt, 0.32, 0.32, M.gold.top);
+    }
+  }
+
+  /* die + cores */
+  cube(ink, map, -DIE.s, -DIE.s, DIE.z, DIE.s * 2, DIE.s * 2, DIE.h, M.die);
+  flat(ink, map, -0.08, -2.15, CORE.z, 0.16, 4.3, '#46536a');
+  flat(ink, map, -2.15, -0.08, CORE.z, 4.3, 0.16, '#46536a');
+  CORES.forEach(([cx, cyy]) =>
+    cube(ink, map, cx, cyy, CORE.z, CORE.s, CORE.s, CORE.h, M.core, {shade: false}),
+  );
+
+  /* cells / transistors, drawn back to front */
+  CORES.forEach(([cx, cyy], ci) => {
+    for (let s = 0; s <= 2 * (N - 1); s++) {
+      for (let i = Math.max(0, s - (N - 1)); i <= Math.min(N - 1, s); i++) {
+        const j = s - i;
+        const x = cx + 0.06 + i * PITCH;
+        const y = cyy + 0.06 + j * PITCH;
+        const st = cellState(i, j, ci, frame);
+
+        if (!deep) {
+          flat(ink, map, x, y, CELL_Z, CELL, CELL, st.on ? (st.fresh ? '#d8fff0' : C.core) : C.coreOff);
+          continue;
+        }
+
+        const z = CELL_Z;
+        // wire into / out of this cell along the row, lit while it carries a 1
+        flat(ink, map, x - (PITCH - CELL), y + 0.07, z, PITCH, 0.03, st.on ? C.accent2 : '#134036');
+        flat(ink, map, x, y, z, CELL, CELL, '#0b2f27');
+        const pad = st.on ? M.gold.hi : M.gold.top;
+        flat(ink, map, x, y + 0.02, z, 0.045, 0.13, pad);
+        flat(ink, map, x + 0.125, y + 0.02, z, 0.045, 0.13, pad);
+        flat(ink, map, x + 0.045, y + 0.02, z, 0.08, 0.13, st.on ? C.core : '#0f3b30');
+        cube(ink, map, x + 0.065, y - 0.01, z, 0.04, 0.19, 0.04, st.on ? M.gate : M.gateOff, {shade: false});
       }
     }
   });
 
-  return (
-    <g>
-      {/* studio platform, drawn as a staircase ring */}
-      <polygon points={ring(ORIGIN.x, ORIGIN.y + 54, 300, 172, 96, map)} fill="#0a0d12" />
-      <polygon
-        points={ring(ORIGIN.x, ORIGIN.y + 54, 272, 155, 96, map)}
-        fill="none"
-        stroke={C.line}
-        strokeWidth={2}
-      />
-      <polygon
-        points={ring(ORIGIN.x, ORIGIN.y + 54, 205, 118, 96, map)}
-        fill="none"
-        stroke={C.line}
-        strokeWidth={2}
-        opacity={0.55}
-      />
+  /* selection box on the focus transistor */
+  if (deep) {
+    const f = focusXY();
+    const hx = 0.17;
+    const box4 = pts(
+      [
+        [f.x - hx, f.y - hx, CELL_Z],
+        [f.x + hx, f.y - hx, CELL_Z],
+        [f.x + hx, f.y + hx, CELL_Z],
+        [f.x - hx, f.y + hx, CELL_Z],
+      ],
+      map,
+    );
+    ink.line(box4, C.accent, true);
+    ink.line(box4.map((q) => up(q)), C.accent, true);
+  }
 
-      {/* circuit board */}
-      <Cube map={map} x={-BOARD.s} y={-BOARD.s} z={0} w={BOARD.s * 2} d={BOARD.s * 2} h={BOARD.h} top={C.pcb} right={C.pcbSide} left={C.pcbDark} />
+  /* package + pins float away when exploded */
+  const o: Opt = {outline: !small, rim: !small, shade: !small};
+  PINS.forEach((t) => {
+    cube(ink, map, t, -5.35, 0.2 + L, 0.5, 0.55, 1.0, M.gold, o);
+    cube(ink, map, t, 4.8, 0.2 + L, 0.5, 0.55, 1.0, M.gold, o);
+    cube(ink, map, -5.35, t, 0.2 + L, 0.55, 0.5, 1.0, M.gold, o);
+    cube(ink, map, 4.8, t, 0.2 + L, 0.55, 0.5, 1.0, M.gold, o);
+  });
+  cube(ink, map, -PKG.s, -PKG.s, PKG.z + L, PKG.s * 2, PKG.s * 2, PKG.h, M.pkg);
+  cube(ink, map, -LID.s, -LID.s, LID.z + L, LID.s * 2, LID.s * 2, LID.h, M.lid);
 
-      {/* die, sitting in the package cavity */}
-      <Cube map={map} x={-DIE.s} y={-DIE.s} z={DIE.z} w={DIE.s * 2} d={DIE.s * 2} h={DIE.h} top={C.dieHi} right={C.die} left="#171d25" />
+  /* lid detail: inset bevel, engraved bars, pin-1 notch */
+  const lz = LID.z + L + LID.h;
+  const ins = 0.45;
+  ink.line(path(map, [[-LID.s + ins, LID.s - ins, lz], [LID.s - ins, LID.s - ins, lz], [LID.s - ins, -LID.s + ins, lz]]), M.lid.right);
+  ink.line(path(map, [[-LID.s + ins, LID.s - ins, lz], [-LID.s + ins, -LID.s + ins, lz], [LID.s - ins, -LID.s + ins, lz]]), M.lid.hi);
+  flat(ink, map, -1.5, -0.9, lz, 3.0, 0.42, M.lid.right);
+  flat(ink, map, -1.5, -0.1, lz, 2.1, 0.24, M.lid.left);
+  flat(ink, map, -1.5, 0.32, lz, 2.7, 0.18, M.lid.left);
+  flat(ink, map, -LID.s, -LID.s, lz, 0.7, 0.7, M.lid.line);
 
-      {/* four cores */}
-      {CORES.map(([cx, cy], i) => (
-        <Cube key={i} map={map} x={cx} y={cy} z={CORE.z} w={CORE.s} d={CORE.s} h={CORE.h} top="#0a2a22" right={C.coreOff} left={C.coreOff} />
-      ))}
+  return <g>{ink.render()}</g>;
+};
 
-      {cells}
+export const projectFocus = () => {
+  const f = focusXY();
+  return project(f.x, f.y, CELL_Z);
+};
 
-      {/* package + pins float away when exploded */}
-      {PINS.map((t, i) => (
-        <React.Fragment key={i}>
-          <Cube map={map} x={t} y={-5.35} z={0.2 + L} w={0.5} d={0.55} h={1.0} top={C.pin} right={C.pinDark} left={C.pinDark} />
-          <Cube map={map} x={t} y={4.8} z={0.2 + L} w={0.5} d={0.55} h={1.0} top={C.pin} right={C.pinDark} left={C.pinDark} />
-          <Cube map={map} x={-5.35} y={t} z={0.2 + L} w={0.55} d={0.5} h={1.0} top={C.pin} right={C.pinDark} left={C.pinDark} />
-          <Cube map={map} x={4.8} y={t} z={0.2 + L} w={0.55} d={0.5} h={1.0} top={C.pin} right={C.pinDark} left={C.pinDark} />
-        </React.Fragment>
-      ))}
+>>> END FILE
 
-      <Cube map={map} x={-PKG.s} y={-PKG.s} z={PKG.z + L} w={PKG.s * 2} d={PKG.s * 2} h={PKG.h} top={C.pkgTop} right={C.pkgRight} left={C.pkgLeft} />
-      <Cube map={map} x={-LID.s} y={-LID.s} z={LID.z + L} w={LID.s * 2} d={LID.s * 2} h={LID.h} top="#8d97a6" right={C.pkgRight} left={C.pkgLeft} />
+<<< FILE: src\pixel\Dust.tsx
 
-      {/* lid detail: bevel, engraved block, corner notch */}
-      <Flat map={map} x={-LID.s + 0.35} y={-LID.s + 0.35} z={LID.z + L + LID.h} w={LID.s * 2 - 0.7} d={0.16} fill="#9aa4b2" />
-      <Flat map={map} x={-LID.s + 0.35} y={LID.s - 0.51} z={LID.z + L + LID.h} w={LID.s * 2 - 0.7} d={0.16} fill="#6f7a89" />
-      <Flat map={map} x={-LID.s + 0.35} y={-LID.s + 0.35} z={LID.z + L + LID.h} w={0.16} d={LID.s * 2 - 0.7} fill="#9aa4b2" />
-      <Flat map={map} x={LID.s - 0.51} y={-LID.s + 0.35} z={LID.z + L + LID.h} w={0.16} d={LID.s * 2 - 0.7} fill="#6f7a89" />
+import React from 'react';
+import {Cam} from './Camera';
+import {H, W} from './grid';
+import {Ink} from './raster';
 
-      <Flat map={map} x={-1.5} y={-0.9} z={LID.z + L + LID.h} w={3.0} d={0.42} fill="#5f6a78" />
-      <Flat map={map} x={-1.5} y={-0.1} z={LID.z + L + LID.h} w={2.1} d={0.24} fill="#6d7887" />
-      <Flat map={map} x={-1.5} y={0.32} z={LID.z + L + LID.h} w={2.7} d={0.18} fill="#6d7887" />
+const N = 56;
+const seed = (i: number, k: number) => {
+  const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
 
-      {/* corner notch */}
-      <Flat map={map} x={-LID.s} y={-LID.s} z={LID.z + L + LID.h} w={0.7} d={0.7} fill="#3b434f" />
-    </g>
-  );
+/**
+ * Far backdrop specks. They flow outward as the camera dives (zoom^0.5, so
+ * they are slower than the machine = parallax) and slide with the camera pan.
+ * Pure 2x2 px squares on the art grid.
+ */
+export const Dust: React.FC<{cam: Cam; home: number}> = ({cam, home}) => {
+  const ink = new Ink();
+  const RMIN = 70;
+  const RMAX = 980;
+  const span = Math.log(RMAX / RMIN);
+  const flow = 0.5 * Math.log(cam.zoom / home);
+  const px = -(cam.cx - W / 2) * Math.sqrt(cam.zoom / home) * 0.25;
+  const py = -(cam.cy - H / 2 - 10) * Math.sqrt(cam.zoom / home) * 0.25;
+  for (let i = 0; i < N; i++) {
+    const a = seed(i, 1) * Math.PI * 2;
+    let u = (seed(i, 2) * span + flow) % span;
+    if (u < 0) u += span;
+    const r = RMIN * Math.exp(u);
+    const x = Math.round((W / 2 + Math.cos(a) * r * 0.8 + px) / 2) * 2;
+    const y = Math.round((H / 2 + Math.sin(a) * r + py) / 2) * 2;
+    ink.rect(x, y, 2, 2, seed(i, 3) > 0.7 ? '#33445c' : '#1f2b3c');
+  }
+  return <g>{ink.render()}</g>;
 };
 
 >>> END FILE
@@ -766,10 +959,10 @@ import {PixelText} from './Label';
 export const Hud: React.FC<{
   value: string;
   unit: string;
-  zoom: number;
+  mag: string;
   count: string;
   show: number;
-}> = ({value, unit, zoom, count, show}) => (
+}> = ({value, unit, mag, count, show}) => (
   <div
     style={{
       position: 'absolute',
@@ -780,7 +973,7 @@ export const Hud: React.FC<{
     }}
   >
     <div style={{display: 'flex', alignItems: 'flex-end', gap: 12}}>
-      <PixelText size={52}>
+      <PixelText size={56}>
         {value}
       </PixelText>
       <PixelText size={24} style={{paddingBottom: 8}}>
@@ -788,8 +981,8 @@ export const Hud: React.FC<{
       </PixelText>
     </div>
     <div style={{marginTop: 8}}>
-      <PixelText size={26} color={C.accent}>
-        x{zoom.toLocaleString('en-US')}
+      <PixelText size={24} color={C.accent}>
+        x{mag}
       </PixelText>
     </div>
   </div>
@@ -806,7 +999,7 @@ export const HudCount: React.FC<{count: string; show: number}> = ({count, show})
       opacity: show,
     }}
   >
-    <PixelText size={30} color={C.accent2}>
+    <PixelText size={32} color={C.accent2}>
       {count}
     </PixelText>
   </div>
@@ -847,31 +1040,245 @@ export const PixelText: React.FC<{
 
 >>> END FILE
 
+<<< FILE: src\pixel\raster.tsx
+
+import React from 'react';
+import {H, W} from './grid';
+import type {Pt} from './iso';
+
+/**
+ * A tiny software rasteriser for the art layer.
+ *
+ * The art grid is 2x2 screen px (360 x 640 art pixels). Every shape is
+ * scan-converted onto that grid and emitted as 2px-tall rects, so edges are
+ * real pixel staircases at the art-pixel size, outlines are exactly one art
+ * pixel, and a dither is a true per-pixel checker. Plain SVG polygons cannot
+ * do that: their edges rasterise at 1 screen px, so a 2px outline sits on top
+ * of 1px stairs and the picture reads as vector art.
+ *
+ * Output is a handful of <path> nodes (consecutive shapes of the same colour
+ * share one), so the DOM stays tiny. Shapes outside the frame cost nothing.
+ */
+const PX = 2;
+const COLS = W / PX;
+const ROWS = H / PX;
+
+type Batch = {fill: string; d: string[]};
+
+export class Ink {
+  private batches: Batch[] = [];
+  private cur: Batch | null = null;
+
+  private sink(fill: string): string[] {
+    if (!this.cur || this.cur.fill !== fill) {
+      this.cur = {fill, d: []};
+      this.batches.push(this.cur);
+    }
+    return this.cur.d;
+  }
+
+  private scan(p: Pt[], emit: (r: number, c0: number, c1: number) => void) {
+    const n = p.length;
+    if (n < 3) return;
+    const ax: number[] = new Array(n);
+    const ay: number[] = new Array(n);
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i < n; i++) {
+      ax[i] = p[i].x / PX;
+      ay[i] = p[i].y / PX;
+      if (ax[i] < minX) minX = ax[i];
+      if (ax[i] > maxX) maxX = ax[i];
+      if (ay[i] < minY) minY = ay[i];
+      if (ay[i] > maxY) maxY = ay[i];
+    }
+    if (maxY <= 0 || minY >= ROWS || maxX <= 0 || minX >= COLS) return;
+
+    const r0 = Math.max(0, Math.ceil(minY - 0.5));
+    const r1 = Math.min(ROWS - 1, Math.ceil(maxY - 0.5) - 1);
+    const xs: number[] = [];
+    for (let r = r0; r <= r1; r++) {
+      const ys = r + 0.5;
+      xs.length = 0;
+      for (let i = 0, j = n - 1; i < n; j = i++) {
+        const y0 = ay[j];
+        const y1 = ay[i];
+        if ((y0 <= ys && y1 > ys) || (y1 <= ys && y0 > ys)) {
+          xs.push(ax[j] + ((ys - y0) * (ax[i] - ax[j])) / (y1 - y0));
+        }
+      }
+      xs.sort((a, b) => a - b);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const c0 = Math.max(0, Math.ceil(xs[k] - 0.5));
+        const c1 = Math.min(COLS, Math.ceil(xs[k + 1] - 0.5));
+        if (c1 > c0) emit(r, c0, c1);
+      }
+    }
+  }
+
+  /** Solid fill. Identical runs on consecutive rows are merged into one rect. */
+  poly(p: Pt[], fill: string) {
+    const d = this.sink(fill);
+    let pr = -9;
+    let pc0 = 0;
+    let pc1 = 0;
+    let rs = 0;
+    const flush = () => {
+      if (pr < 0) return;
+      const w = (pc1 - pc0) * PX;
+      d.push(`M${pc0 * PX} ${rs * PX}h${w}v${(pr - rs + 1) * PX}h${-w}z`);
+    };
+    this.scan(p, (r, c0, c1) => {
+      if (r === pr + 1 && c0 === pc0 && c1 === pc1) {
+        pr = r;
+        return;
+      }
+      flush();
+      pr = r;
+      rs = r;
+      pc0 = c0;
+      pc1 = c1;
+    });
+    flush();
+  }
+
+  /** 50% checker fill: every other art pixel. `parity` flips which half. */
+  checker(p: Pt[], fill: string, parity = 0) {
+    const d = this.sink(fill);
+    this.scan(p, (r, c0, c1) => {
+      for (let c = c0; c < c1; c++) {
+        if (((c + r) & 1) === parity) d.push(`M${c * PX} ${r * PX}h${PX}v${PX}h${-PX}z`);
+      }
+    });
+  }
+
+  rect(x: number, y: number, w: number, h: number, fill: string) {
+    this.poly(
+      [
+        {x, y},
+        {x: x + w, y},
+        {x: x + w, y: y + h},
+        {x, y: y + h},
+      ],
+      fill,
+    );
+  }
+
+  /**
+   * One-art-pixel line through the points. Each pixel is computed from the line
+   * equation per column (or row), so clipping never changes the staircase.
+   */
+  line(p: Pt[], fill: string, close = false) {
+    const keys = new Set<number>();
+    const put = (c: number, r: number) => {
+      if (c >= 0 && c < COLS && r >= 0 && r < ROWS) keys.add(r * 512 + c);
+    };
+    const seg = (a: Pt, b: Pt) => {
+      const x0 = Math.round(a.x / PX);
+      const y0 = Math.round(a.y / PX);
+      const x1 = Math.round(b.x / PX);
+      const y1 = Math.round(b.y / PX);
+      const dx = x1 - x0;
+      const dy = y1 - y0;
+      if (dx === 0 && dy === 0) {
+        put(x0, y0);
+      } else if (Math.abs(dx) >= Math.abs(dy)) {
+        const lo = Math.max(0, Math.min(x0, x1));
+        const hi = Math.min(COLS - 1, Math.max(x0, x1));
+        for (let c = lo; c <= hi; c++) put(c, Math.round(y0 + ((c - x0) * dy) / dx));
+      } else {
+        const lo = Math.max(0, Math.min(y0, y1));
+        const hi = Math.min(ROWS - 1, Math.max(y0, y1));
+        for (let r = lo; r <= hi; r++) put(Math.round(x0 + ((r - y0) * dx) / dy), r);
+      }
+    };
+    for (let i = 0; i + 1 < p.length; i++) seg(p[i], p[i + 1]);
+    if (close && p.length > 2) seg(p[p.length - 1], p[0]);
+    if (!keys.size) return;
+
+    const d = this.sink(fill);
+    const sorted = Array.from(keys).sort((a, b) => a - b);
+    let start = sorted[0];
+    let prev = start;
+    const emit = (s: number, e: number) => {
+      const r = Math.floor(s / 512);
+      const c = s - r * 512;
+      d.push(`M${c * PX} ${r * PX}h${(e - s + 1) * PX}v${PX}h${-(e - s + 1) * PX}z`);
+    };
+    for (let i = 1; i < sorted.length; i++) {
+      const k = sorted[i];
+      if (k === prev + 1 && Math.floor(k / 512) === Math.floor(prev / 512)) {
+        prev = k;
+      } else {
+        emit(start, prev);
+        start = k;
+        prev = k;
+      }
+    }
+    emit(start, prev);
+  }
+
+  render(): React.ReactNode {
+    return (
+      <g>
+        {this.batches.map((b, i) => (
+          <path key={i} d={b.d.join('')} fill={b.fill} />
+        ))}
+      </g>
+    );
+  }
+}
+
+>>> END FILE
+
 <<< FILE: src\pixel\Scale.tsx
 
 import React from 'react';
 import {C} from './palette';
 import {PixelText} from './Label';
+import {U} from './iso';
 
-/** Map-style scale bar, bottom left. Changes with the zoom so it stays honest. */
-export const Scale: React.FC<{label: string; show: number; width?: number}> = ({
-  label,
-  show,
-  width = 132,
-}) => {
-  const x = 44;
-  const y = 986;
+/** 5.0 GHz desktop package: 10 world units = 37.5 mm (LGA1700 is 37.5 x 45). */
+export const MM_PER_UNIT = 3.75;
 
+const nice = (mm: number) => {
+  const p = Math.pow(10, Math.floor(Math.log10(mm)));
+  const m = mm / p;
+  return (m >= 5 ? 5 : m >= 2 ? 2 : 1) * p;
+};
+const fmt = (mm: number) => (mm >= 10 ? `${mm / 10} CM` : mm >= 1 ? `${mm} MM` : `${Math.round(mm * 1000)} UM`);
+
+/**
+ * Map-style scale bar, computed from the real camera zoom so it is true for
+ * the physical stages. Deeper than the core the picture is a schematic (a cell
+ * stands for a block of gates, not one 50 nm transistor), so it says so.
+ */
+export const Scale: React.FC<{zoom: number; physical: boolean; show: number}> = ({zoom, physical, show}) => {
+  const mmPerPx = MM_PER_UNIT / (U * zoom);
+  const mm = nice(132 * mmPerPx);
+  const width = Math.round(mm / mmPerPx / 4) * 4;
   return (
-    <div style={{position: 'absolute', left: x, top: y, opacity: show}}>
-      <PixelText size={16} color={C.dim}>
-        {label}
-      </PixelText>
-      <div style={{position: 'relative', marginTop: 6, width, height: 12}}>
-        <div style={{position: 'absolute', left: 0, top: 4, width, height: 4, background: C.dim}} />
-        <div style={{position: 'absolute', left: 0, top: 0, width: 4, height: 12, background: C.dim}} />
-        <div style={{position: 'absolute', left: width - 4, top: 0, width: 4, height: 12, background: C.dim}} />
+    <div style={{position: 'absolute', left: 44, top: 1004, opacity: show}}>
+      <div>
+        <PixelText size={16} color={C.dim}>
+          {physical ? fmt(mm) : 'SCHEMATIC'}
+        </PixelText>
       </div>
+      {physical ? (
+        <div style={{position: 'relative', marginTop: 6, width, height: 12}}>
+          <div style={{position: 'absolute', left: 0, top: 4, width, height: 4, background: C.dim}} />
+          <div style={{position: 'absolute', left: 0, top: 0, width: 4, height: 12, background: C.dim}} />
+          <div style={{position: 'absolute', left: width - 4, top: 0, width: 4, height: 12, background: C.dim}} />
+        </div>
+      ) : (
+        <div>
+          <PixelText size={16} color={C.dim}>
+            NOT TO SCALE
+          </PixelText>
+        </div>
+      )}
     </div>
   );
 };
@@ -903,13 +1310,13 @@ export const Title: React.FC<{
     }}
   >
     <div>
-      <PixelText size={36} tracking={1}>
+      <PixelText size={40} tracking={1}>
         {line1}
       </PixelText>
     </div>
     {line2 ? (
       <div style={{marginTop: 8}}>
-        <PixelText size={36} color={C.accent} tracking={1}>
+        <PixelText size={40} color={C.accent} tracking={1}>
           {line2}
         </PixelText>
       </div>
@@ -923,45 +1330,55 @@ export const Title: React.FC<{
 
 import React from 'react';
 import {C} from './palette';
-import {W} from './grid';
+import {H, W} from './grid';
+import {Ink} from './raster';
 
-/** Clock signal at the bottom. Stretches as the video slows down. */
-export const Wave: React.FC<{frame: number; stretch: number; show: number}> = ({
-  frame,
-  stretch,
-  show,
-}) => {
-  const period = 26 * stretch;
-  const phase = frame * 3;
-  const pts: string[] = [];
+const TOP = 1110;
+const LOW = 1160;
 
-  for (let x = 0; x <= W; x += 6) {
-    const on = ((x + phase) % period) < period / 2;
-    pts.push(`${x},${on ? 46 : 96}`);
+/**
+ * Clock signal at the bottom, drawn as a true square wave on the art grid
+ * (the old polyline sampled every 6px, so its edges were diagonal).
+ * `t` is screen time; `stretch` widens the pulses as the shot slows.
+ */
+export const Wave: React.FC<{t: number; stretch: number; show: number}> = ({t, stretch, show}) => {
+  const ink = new Ink();
+  const HALF = 13; // art px per half-cycle at stretch 1
+  const lvl = (c: number) => Math.floor((c / stretch + t * 48) / HALF) % 2 === 0;
+  ink.checker(
+    [
+      {x: 0, y: TOP},
+      {x: W, y: TOP},
+      {x: W, y: TOP + 2},
+      {x: 0, y: TOP + 2},
+    ],
+    C.line,
+  );
+  let start = 0;
+  let cur = lvl(0);
+  const flush = (c: number) => {
+    const y = cur ? TOP : LOW;
+    ink.rect(start * 2, y, (c - start) * 2, 2, C.accent2);
+  };
+  for (let c = 1; c <= W / 2; c++) {
+    const l = c < W / 2 ? lvl(c) : cur;
+    if (l !== cur) {
+      flush(c);
+      ink.rect(c * 2 - 2, TOP, 2, LOW - TOP + 2, C.accent2);
+      start = c;
+      cur = l;
+    }
   }
-
+  flush(W / 2);
   return (
     <svg
       width={W}
-      height={120}
-      viewBox={`0 0 ${W} 120`}
-      style={{position: 'absolute', left: 0, bottom: 96, opacity: show}}
+      height={H}
+      viewBox={`0 0 ${W} ${H}`}
+      style={{position: 'absolute', inset: 0, opacity: show}}
       shapeRendering="crispEdges"
     >
-      <polyline
-        points={pts.join(' ')}
-        fill="none"
-        stroke={C.accent2}
-        strokeWidth={3}
-        opacity={0.9}
-      />
-      <polyline
-        points={pts.join(' ')}
-        fill="none"
-        stroke={C.accent2}
-        strokeWidth={9}
-        opacity={0.12}
-      />
+      {ink.render()}
     </svg>
   );
 };
@@ -1015,10 +1432,16 @@ export const ORIGIN = {x: W / 2, y: 660};
 
 import {ORIGIN} from './grid';
 
-const COS30 = Math.cos(Math.PI / 6);
-const SIN30 = 0.5;
-
-/** Screen pixels per isometric unit. */export const U = 14;
+/**
+ * 2:1 pixel-art isometric. One world unit along x or y moves the point 12 px
+ * across and 6 px down, so every edge is a clean 2-across-1-down staircase.
+ * (The old 30-degree projection had a 0.577 slope, which stair-steps unevenly
+ * on a pixel grid and is the main reason the art read as vector.)
+ *
+ * U changed 14 -> 12. ZU is new: screen px per world unit of height.
+ */
+export const U = 12;
+export const ZU = 13;
 
 /** Everything snaps to this. 2 = 360 art pixels across a 720 wide frame. */
 export const SNAP = 2;
@@ -1028,11 +1451,11 @@ export type MapPt = (p: Pt) => Pt;
 
 /** World -> unzoomed screen point. */
 export const project = (x: number, y: number, z: number, u = U): Pt => ({
-  x: ORIGIN.x + (x - y) * COS30 * u,
-  y: ORIGIN.y + (x + y) * SIN30 * u - z * u,
+  x: ORIGIN.x + (x - y) * u,
+  y: ORIGIN.y + ((x + y) * u) / 2 - z * ZU * (u / U),
 });
 
-const fmt = (p: Pt) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+const fmt = (p: Pt) => `${p.x},${p.y}`;
 
 const snap = (p: Pt): Pt => ({
   x: Math.round(p.x / SNAP) * SNAP,
@@ -1041,12 +1464,65 @@ const snap = (p: Pt): Pt => ({
 
 const paint = (p: Pt, map?: MapPt): Pt => snap(map ? map(p) : p);
 
+/** World triples -> snapped screen points. */
+export const pts = (list: [number, number, number][], map?: MapPt, u = U): Pt[] =>
+  list.map(([x, y, z]) => paint(project(x, y, z, u), map));
+
 export const asPoints = (list: [number, number, number][], u = U, map?: MapPt) =>
   list.map(([x, y, z]) => fmt(paint(project(x, y, z, u), map))).join(' ');
 
 export type BoxFaces = {top: string; right: string; left: string};
+export type BoxPts = {top: Pt[]; right: Pt[]; left: Pt[]};
 
-/** Three visible faces of an axis-aligned isometric box. */
+/**
+ * Three visible faces of an axis-aligned box as screen points.
+ * top   = [back, right, front, left] corners
+ * right = [bottom-back, bottom-front, top-front, top-back]
+ * left  = [bottom-left, bottom-front, top-front, top-left]
+ */
+export const boxPts = (
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  d: number,
+  h: number,
+  map?: MapPt,
+  u = U,
+): BoxPts => ({
+  top: pts(
+    [
+      [x, y, z + h],
+      [x + w, y, z + h],
+      [x + w, y + d, z + h],
+      [x, y + d, z + h],
+    ],
+    map,
+    u,
+  ),
+  right: pts(
+    [
+      [x + w, y, z],
+      [x + w, y + d, z],
+      [x + w, y + d, z + h],
+      [x + w, y, z + h],
+    ],
+    map,
+    u,
+  ),
+  left: pts(
+    [
+      [x, y + d, z],
+      [x + w, y + d, z],
+      [x + w, y + d, z + h],
+      [x, y + d, z + h],
+    ],
+    map,
+    u,
+  ),
+});
+
+/** Same faces as strings, kept so nothing that imported `box` breaks. */
 export const box = (
   x: number,
   y: number,
@@ -1056,43 +1532,29 @@ export const box = (
   h: number,
   u = U,
   map?: MapPt,
-): BoxFaces => ({
-  top: asPoints(
-    [
-      [x, y, z + h],
-      [x + w, y, z + h],
-      [x + w, y + d, z + h],
-      [x, y + d, z + h],
-    ],
-    u,
-    map,
-  ),
-  right: asPoints(
-    [
-      [x + w, y, z],
-      [x + w, y + d, z],
-      [x + w, y + d, z + h],
-      [x + w, y, z + h],
-    ],
-    u,
-    map,
-  ),
-  left: asPoints(
-    [
-      [x, y + d, z],
-      [x + w, y + d, z],
-      [x + w, y + d, z + h],
-      [x, y + d, z + h],
-    ],
-    u,
-    map,
-  ),
-});
+): BoxFaces => {
+  const f = boxPts(x, y, z, w, d, h, map, u);
+  const s = (p: Pt[]) => p.map(fmt).join(' ');
+  return {top: s(f.top), right: s(f.right), left: s(f.left)};
+};
 
-/**
- * Circle sampled into a polygon. Snapping the samples turns the curve into a
- * staircase, which is what makes it read as pixels instead of vector art.
- */
+/** Circle sampled into snapped points. The snapping is the staircase. */
+export const ringPts = (
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  steps = 96,
+  map?: MapPt,
+): Pt[] => {
+  const out: Pt[] = [];
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    out.push(paint({x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry}, map));
+  }
+  return out;
+};
+
 export const ring = (
   cx: number,
   cy: number,
@@ -1100,14 +1562,7 @@ export const ring = (
   ry: number,
   steps = 96,
   map?: MapPt,
-) => {
-  const out: string[] = [];
-  for (let i = 0; i < steps; i++) {
-    const a = (i / steps) * Math.PI * 2;
-    out.push(fmt(paint({x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry}, map)));
-  }
-  return out.join(' ');
-};
+) => ringPts(cx, cy, rx, ry, steps, map).map(fmt).join(' ');
 
 >>> END FILE
 
@@ -1143,6 +1598,20 @@ export const C = {
 
   glow: '#5eead4',
 } as const;
+
+export type Mat = {hi: string; top: string; right: string; left: string; line: string};
+
+/** Five-tone ramps: rim highlight, top, right, left, outline. */
+export const M = {
+  pcb: {hi: '#6fdba6', top: '#2f9a6d', right: '#1d6a4b', left: '#134430', line: '#06201a'},
+  pkg: {hi: '#b9c4d2', top: '#8793a5', right: '#586273', left: '#394150', line: '#12161d'},
+  lid: {hi: '#dbe2ec', top: '#a3adbb', right: '#667182', left: '#454d5c', line: '#12161d'},
+  die: {hi: '#52627a', top: '#2e3747', right: '#212836', left: '#171c27', line: '#06080b'},
+  core: {hi: '#2f8f74', top: '#0c2e26', right: '#0a2420', left: '#071a17', line: '#030b09'},
+  gold: {hi: '#ffe08a', top: '#e0a93f', right: '#a77a24', left: '#6f4f15', line: '#2a1c06'},
+  gate: {hi: '#ffffff', top: '#eafff6', right: '#2fbf8a', left: '#1b7d5b', line: '#06201a'},
+  gateOff: {hi: '#8f9bab', top: '#5f6b7b', right: '#3d4654', left: '#2a303b', line: '#0a0c10'},
+} satisfies Record<string, Mat>;
 
 export const FONT = "'Silkscreen', monospace";
 
