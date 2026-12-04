@@ -1,44 +1,54 @@
 import React from 'react';
 import {C} from './palette';
-import {W} from './grid';
+import {H, W} from './grid';
+import {Ink} from './raster';
 
-/** Clock signal at the bottom. Stretches as the video slows down. */
-export const Wave: React.FC<{frame: number; stretch: number; show: number}> = ({
-  frame,
-  stretch,
-  show,
-}) => {
-  const period = 26 * stretch;
-  const phase = frame * 3;
-  const pts: string[] = [];
+const TOP = 1110;
+const LOW = 1160;
 
-  for (let x = 0; x <= W; x += 6) {
-    const on = ((x + phase) % period) < period / 2;
-    pts.push(`${x},${on ? 46 : 96}`);
+/**
+ * Clock signal at the bottom, drawn as a true square wave on the art grid
+ * (the old polyline sampled every 6px, so its edges were diagonal).
+ * `t` is screen time; `stretch` widens the pulses as the shot slows.
+ */
+export const Wave: React.FC<{t: number; stretch: number; show: number}> = ({t, stretch, show}) => {
+  const ink = new Ink();
+  const HALF = 13; // art px per half-cycle at stretch 1
+  const lvl = (c: number) => Math.floor((c / stretch + t * 48) / HALF) % 2 === 0;
+  ink.checker(
+    [
+      {x: 0, y: TOP},
+      {x: W, y: TOP},
+      {x: W, y: TOP + 2},
+      {x: 0, y: TOP + 2},
+    ],
+    C.line,
+  );
+  let start = 0;
+  let cur = lvl(0);
+  const flush = (c: number) => {
+    const y = cur ? TOP : LOW;
+    ink.rect(start * 2, y, (c - start) * 2, 2, C.accent2);
+  };
+  for (let c = 1; c <= W / 2; c++) {
+    const l = c < W / 2 ? lvl(c) : cur;
+    if (l !== cur) {
+      flush(c);
+      ink.rect(c * 2 - 2, TOP, 2, LOW - TOP + 2, C.accent2);
+      start = c;
+      cur = l;
+    }
   }
-
+  flush(W / 2);
   return (
     <svg
       width={W}
-      height={120}
-      viewBox={`0 0 ${W} 120`}
-      style={{position: 'absolute', left: 0, bottom: 96, opacity: show}}
+      height={H}
+      viewBox={`0 0 ${W} ${H}`}
+      style={{position: 'absolute', inset: 0, opacity: show}}
       shapeRendering="crispEdges"
     >
-      <polyline
-        points={pts.join(' ')}
-        fill="none"
-        stroke={C.accent2}
-        strokeWidth={3}
-        opacity={0.9}
-      />
-      <polyline
-        points={pts.join(' ')}
-        fill="none"
-        stroke={C.accent2}
-        strokeWidth={9}
-        opacity={0.12}
-      />
+      {ink.render()}
     </svg>
   );
 };

@@ -6,10 +6,10 @@ import {PixelText} from './Label';
 export const Hud: React.FC<{
   value: string;
   unit: string;
-  zoom: number;
+  mag: string;
   count: string;
   show: number;
-}> = ({value, unit, zoom, count, show}) => (
+}> = ({value, unit, mag, count, show}) => (
   <div
     style={{
       position: 'absolute',
@@ -20,7 +20,7 @@ export const Hud: React.FC<{
     }}
   >
     <div style={{display: 'flex', alignItems: 'flex-end', gap: 12}}>
-      <PixelText size={52}>
+      <PixelText size={56}>
         {value}
       </PixelText>
       <PixelText size={24} style={{paddingBottom: 8}}>
@@ -28,8 +28,8 @@ export const Hud: React.FC<{
       </PixelText>
     </div>
     <div style={{marginTop: 8}}>
-      <PixelText size={26} color={C.accent}>
-        x{zoom.toLocaleString('en-US')}
+      <PixelText size={24} color={C.accent}>
+        x{mag}
       </PixelText>
     </div>
   </div>
@@ -46,7 +46,7 @@ export const HudCount: React.FC<{count: string; show: number}> = ({count, show})
       opacity: show,
     }}
   >
-    <PixelText size={30} color={C.accent2}>
+    <PixelText size={32} color={C.accent2}>
       {count}
     </PixelText>
   </div>

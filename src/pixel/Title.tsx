@@ -21,13 +21,13 @@ export const Title: React.FC<{
     }}
   >
     <div>
-      <PixelText size={36} tracking={1}>
+      <PixelText size={40} tracking={1}>
         {line1}
       </PixelText>
     </div>
     {line2 ? (
       <div style={{marginTop: 8}}>
-        <PixelText size={36} color={C.accent} tracking={1}>
+        <PixelText size={40} color={C.accent} tracking={1}>
           {line2}
         </PixelText>
       </div>
