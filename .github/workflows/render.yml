@@ -2,6 +2,14 @@ name: Render
 
 on:
   workflow_dispatch:
+    inputs:
+      composition:
+        description: 'Composition to render'
+        type: choice
+        options:
+          - Machine
+          - Engine
+        default: Machine
 
 jobs:
   render:
@@ -21,22 +29,26 @@ jobs:
       # Render at the real composition size, then 2x it with nearest neighbour.
       # Rendering below 720 would re-introduce the soft edges we fought to remove.
       - name: Render
-        run: npx remotion render Machine out/machine-720.mp4 --concurrency=4
+        env:
+          COMP: ${{ inputs.composition }}
+        run: npx remotion render "$COMP" "out/$COMP-720.mp4" --concurrency=4
 
       - name: Install ffmpeg
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
 
       - name: Upscale 2x pixel-crisp
+        env:
+          COMP: ${{ inputs.composition }}
         run: |
-          ffmpeg -y -i out/machine-720.mp4 \
+          ffmpeg -y -i "out/$COMP-720.mp4" \
             -vf "scale=1440:2560:flags=neighbor" \
             -map 0:v -map 0:a? \
             -c:v libx264 -crf 17 -preset veryfast -pix_fmt yuv420p \
             -c:a copy \
-            out/machine-1440.mp4
+            "out/$COMP-1440.mp4"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: machine-video
-          path: out/machine-1440.mp4
+          name: ${{ inputs.composition }}-video
+          path: out/${{ inputs.composition }}-1440.mp4
           retention-days: 14

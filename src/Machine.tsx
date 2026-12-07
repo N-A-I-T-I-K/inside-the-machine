@@ -33,7 +33,7 @@ const MUSIC: string | null = 'music/track.mp3';
 const HOME_Z = 1.5;
 
 /** Author a camera in world coordinates. dx/dy shift the target off-centre (screen px). */
-const look = (x: number, y: number, z: number, zoom: number, dy = 0, dx = 0): Cam => {
+export const look = (x: number, y: number, z: number, zoom: number, dy = 0, dx = 0): Cam => {
   const p = project(x, y, z);
   return {cx: p.x - dx / zoom, cy: p.y - dy / zoom, zoom};
 };
@@ -67,6 +67,8 @@ type Stage = {
   physical: boolean;
   callouts: CalloutSpec[];
 };
+
+export type CamStage = {at: number; move: number; cam: Cam; to?: Cam};
 
 const F = focusXY();
 
@@ -130,7 +132,7 @@ export const STAGES: Stage[] = [
 const ease = Easing.inOut(Easing.cubic);
 const sine = (p: number) => 0.5 - 0.5 * Math.cos(Math.PI * p);
 
-export function camAt(frame: number, stages: Stage[]): Cam {
+export function camAt(frame: number, stages: CamStage[]): Cam {
   let cur = stages[0];
   for (let i = 0; i < stages.length; i++) {
     const s = stages[i];

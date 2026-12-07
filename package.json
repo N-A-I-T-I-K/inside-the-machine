@@ -21,6 +21,7 @@
   "scripts": {
     "dev": "remotion studio",
     "render": "remotion render Machine out/machine-540.mp4",
+    "render:engine": "remotion render Engine out/engine-540.mp4",
     "lint": "tsc"
   }
 }

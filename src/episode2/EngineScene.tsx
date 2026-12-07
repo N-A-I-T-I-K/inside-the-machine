@@ -1,0 +1,163 @@
+import React, {useEffect, useState} from 'react';
+import {
+  AbsoluteFill,
+  Audio,
+  continueRender,
+  delayRender,
+  interpolate,
+  spring,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+} from 'remotion';
+import {Cam, camMap} from '../pixel/Camera';
+import {Engine, cylState} from './Engine';
+import {IGNITIONS, PSI, rpm, SLOW} from './timeline';
+import {camAt, look} from '../Machine';
+import {Dust} from '../pixel/Dust';
+import {Hud, HudCount} from '../pixel/Hud';
+import {Title} from '../pixel/Title';
+import {Callout} from '../pixel/Callout';
+import {PixelText} from '../pixel/Label';
+import {project} from '../pixel/iso';
+import {H, W} from '../pixel/grid';
+import {C} from '../pixel/palette';
+import {Ink} from '../pixel/raster';
+import {loadPixelFont} from '../pixel/Font';
+
+/** Drop the track in public/music/ and put its path here. null = silent. */
+const MUSIC: string | null = 'music/engine.mp3';
+const HOME_Z = 5.4;
+
+type Callout1 = {x: number; y: number; z: number; dx: number; dy: number; lines: string[]};
+type EStage = {
+  at: number;
+  move: number;
+  cam: Cam;
+  to?: Cam;
+  title: string;
+  title2?: string;
+  count: 'STROKE' | 'BANG' | string;
+  callouts: Callout1[];
+};
+
+export const STAGES: EStage[] = [
+  {at: 0, move: 0, cam: look(0.2, 0, 3.2, HOME_Z, 40), to: look(0.4, 0, 3.2, 5.8, 40), title: 'HOW AN ENGINE', title2: 'WORKS?', count: 'IDLE', callouts: []},
+  {at: 130, move: 50, cam: look(-2.4, 0, 3.7, 9, 0), to: look(-2.4, 0, 3.7, 10, 0), title: 'FOUR STROKES', count: 'STROKE',
+    callouts: [{x: -2.4, y: 0, z: 4.1, dx: 190, dy: -190, lines: ['PISTON', 'UP AND DOWN']}]},
+  {at: 330, move: 40, cam: look(-2.4, 0, 5.4, 11.5, 0), to: look(-2.4, 0, 5.4, 12.5, 0), title: 'THE SPARK', count: 'IGNITION',
+    callouts: [{x: -2.4, y: 0, z: 6.9, dx: 150, dy: 170, lines: ['SPARK PLUG', 'FIRES AT THE TOP']}]},
+  {at: 520, move: 44, cam: look(0.2, 0, 3.2, 5.2, 20), to: look(0.3, 0, 3.2, 5.5, 20), title: 'FOUR CYLINDERS', count: 'BANG',
+    callouts: [{x: 0, y: 0, z: 6.1, dx: 120, dy: -150, lines: ['FIRING ORDER', '1 - 3 - 4 - 2']}]},
+  {at: 720, move: 50, cam: look(0.2, 0, 2.2, 8.5, 0), to: look(1.4, 0, 2.2, 9.5, 0), title: 'CRANKSHAFT', count: 'ROD + CRANK',
+    callouts: [{x: -0.8, y: 0, z: 1.2, dx: 90, dy: 230, lines: ['CRANKSHAFT', 'UP-DOWN BECOMES SPIN']}]},
+  {at: 900, move: 50, cam: look(0.2, 0, 3.2, 5.4, 40), to: look(0.2, 0, 3.2, 5.8, 40), title: 'REV IT UP', count: 'RPM',
+    callouts: [{x: 4.2, y: 0, z: 1.2, dx: -190, dy: 180, lines: ['FLYWHEEL', 'KEEPS IT SPINNING']}]},
+  {at: 1110, move: 40, cam: look(0.2, 0, 3.2, HOME_Z, 40), to: look(0.3, 0, 3.2, 5.8, 40), title: 'ALL FROM', title2: 'SMALL BANGS', count: 'IDLE', callouts: []},
+];
+
+const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
+
+/** Pixel-art rev counter along the bottom. */
+const Tach: React.FC<{rpm: number}> = ({rpm: r}) => {
+  const ink = new Ink();
+  const SEG = 26;
+  const lit = Math.round((r / 5000) * SEG);
+  for (let i = 0; i < SEG; i++) {
+    const x = 44 + i * 24;
+    const col = i >= 21 ? '#d6402a' : i >= 15 ? '#ffd34e' : C.accent2;
+    ink.rect(x, 1128, 20, 36, i < lit ? col : '#16202c');
+  }
+  return (
+    <svg width={W} height={H} style={{position: 'absolute', inset: 0}} shapeRendering="crispEdges">
+      {ink.render()}
+    </svg>
+  );
+};
+
+export const EngineScene: React.FC = () => {
+  const frame = useCurrentFrame();
+  const {durationInFrames, fps} = useVideoConfig();
+  const [handle] = useState(() => delayRender('pixel font'));
+  useEffect(() => {
+    loadPixelFont().then(() => continueRender(handle)).catch(() => continueRender(handle));
+  }, [handle]);
+
+  const base = camAt(frame, STAGES);
+
+  // Each ignition kicks the camera for a few frames.
+  let amp = 0;
+  let kn = 0;
+  for (const ig of IGNITIONS) {
+    const age = frame - ig.f;
+    if (age >= 0 && age < 6) {
+      amp = Math.max(amp, 12 * (1 - age / 6));
+      kn = ig.f;
+    }
+  }
+  const z = base.zoom;
+  const cam: Cam = {cx: base.cx + (((kn % 2) * 2 - 1) * amp * 0.5) / z, cy: base.cy + amp / z, zoom: z};
+
+  const idx = STAGES.reduce((a, s, i) => (frame >= s.at ? i : a), 0);
+  const stage = STAGES[idx];
+  const nextAt = STAGES[idx + 1]?.at ?? durationInFrames;
+  const rise = spring({frame: frame - stage.at, fps, config: {damping: 200, mass: 0.6}});
+  const fade = idx === STAGES.length - 1 ? 1 : interpolate(frame, [nextAt - 45, nextAt - 15], [1, 0], clamp);
+  const endFade = idx === STAGES.length - 1 ? interpolate(frame, [1140, 1156], [1, 0], clamp) : 1;
+  const show = Math.min(rise, fade, endFade);
+  const calloutShow = Math.min(spring({frame: frame - stage.at - 12, fps, config: {damping: 200, mass: 0.7}}), fade);
+
+  const psi = PSI[Math.min(frame, 1199)];
+  const r = rpm(frame);
+  const lastIg = [...IGNITIONS].reverse().find((ig) => ig.f <= frame);
+  const count =
+    stage.count === 'STROKE' ? cylState(psi, 0).stroke
+    : stage.count === 'BANG' ? (lastIg ? `BANG ${lastIg.cyl}` : 'BANG')
+    : stage.count === 'RPM' ? `${r} RPM`
+    : stage.count;
+
+  const mapper = camMap(cam);
+  return (
+    <AbsoluteFill style={{background: `linear-gradient(180deg, ${C.bgTop} 0%, ${C.bgBottom} 100%)`, overflow: 'hidden'}}>
+      {MUSIC ? (
+        <Audio src={staticFile(MUSIC)} volume={(f) => interpolate(f, [0, 30, durationInFrames - 45, durationInFrames], [0, 1, 1, 0], clamp)} />
+      ) : null}
+
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} shapeRendering="crispEdges" style={{position: 'absolute', inset: 0}}>
+        <Dust cam={cam} home={HOME_Z} />
+        <Engine psi={psi} frame={frame} map={mapper} zoom={cam.zoom} />
+      </svg>
+
+      <AbsoluteFill
+        style={{background: 'radial-gradient(circle at 50% 55%, rgba(0,0,0,0) 32%, rgba(0,0,0,0.78) 100%)', pointerEvents: 'none'}}
+      />
+
+      <Title line1={stage.title} line2={stage.title2} show={show} />
+      <Hud value={String(r)} unit="RPM" mag={SLOW.toFixed(2)} count={count} show={Math.min(1, fade)} />
+      <HudCount count={count} show={Math.min(1, fade)} />
+
+      {stage.callouts.map((c, i) => (
+        <Callout key={`${idx}-${i}`} at={project(c.x, c.y, c.z)} cam={cam} dx={c.dx} dy={c.dy} lines={c.lines} show={calloutShow} />
+      ))}
+
+      <Tach rpm={r} />
+      <div style={{position: 'absolute', left: 44, top: 1086}}>
+        <PixelText size={16} color={C.dim}>SLOW MOTION - REAL RPM SHOWN</PixelText>
+      </div>
+
+      {frame >= 1156 ? (
+        <div style={{position: 'absolute', left: 40, right: 40, top: 330, textAlign: 'center', opacity: interpolate(frame, [1156, 1176], [0, 1], clamp)}}>
+          <div><PixelText size={32} color={C.white}>EPISODE 3</PixelText></div>
+          <div style={{marginTop: 16}}><PixelText size={16} color={C.dim}>FOLLOW FOR MORE</PixelText></div>
+        </div>
+      ) : null}
+
+      <AbsoluteFill
+        style={{
+          backgroundImage: 'repeating-linear-gradient(0deg, rgba(255,255,255,0.035) 0px, rgba(255,255,255,0.035) 1px, transparent 1px, transparent 4px)',
+          pointerEvents: 'none',
+        }}
+      />
+    </AbsoluteFill>
+  );
+};

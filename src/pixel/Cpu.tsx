@@ -54,7 +54,7 @@ const cellState = (i: number, j: number, ci: number, frame: number): CellState =
 };
 
 /* ---- drawing helpers ----------------------------------------------------- */
-const up = (p: Pt, n = 2): Pt => ({x: p.x, y: p.y - n});
+export const up = (p: Pt, n = 2): Pt => ({x: p.x, y: p.y - n});
 
 function band(ink: Ink, a: Pt, b: Pt, t: number, fill: string) {
   ink.checker([a, b, up(b, t), up(a, t)], fill, 0);
@@ -62,7 +62,7 @@ function band(ink: Ink, a: Pt, b: Pt, t: number, fill: string) {
 
 type Opt = {outline?: boolean; rim?: boolean; shade?: boolean};
 
-function cube(
+export function cube(
   ink: Ink,
   map: MapPt,
   x: number,
@@ -93,7 +93,7 @@ function cube(
   }
 }
 
-function flat(ink: Ink, map: MapPt, x: number, y: number, z: number, w: number, d: number, fill: string) {
+export function flat(ink: Ink, map: MapPt, x: number, y: number, z: number, w: number, d: number, fill: string) {
   ink.poly(
     pts(
       [
