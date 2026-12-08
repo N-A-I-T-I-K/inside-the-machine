@@ -12,7 +12,7 @@ import {
 } from 'remotion';
 import {Cam, camMap} from '../pixel/Camera';
 import {Engine, cylState} from './Engine';
-import {IGNITIONS, PSI, rpm, SLOW} from './timeline';
+import {IGNITIONS, PSI, rpm} from './timeline';
 import {camAt, look} from '../Machine';
 import {Dust} from '../pixel/Dust';
 import {Hud, HudCount} from '../pixel/Hud';
@@ -27,7 +27,11 @@ import {loadPixelFont} from '../pixel/Font';
 
 /** Drop the track in public/music/ and put its path here. null = silent. */
 const MUSIC: string | null = 'music/engine.mp3';
+/** The track peaks at 0 dB; the bed sits at -4.4 dB to leave headroom. */
+const MUSIC_GAIN = 0.6;
 const HOME_Z = 5.4;
+/** End card starts here. 30 frames earlier than the old 1126 to give it more room. */
+const END_AT = 1096;
 
 type Callout1 = {x: number; y: number; z: number; dx: number; dy: number; lines: string[]};
 type EStage = {
@@ -45,15 +49,15 @@ export const STAGES: EStage[] = [
   {at: 0, move: 0, cam: look(0.2, 0, 3.2, HOME_Z, 40), to: look(0.4, 0, 3.2, 5.8, 40), title: 'HOW AN ENGINE', title2: 'WORKS?', count: 'IDLE', callouts: []},
   {at: 130, move: 50, cam: look(-2.4, 0, 3.7, 9, 0), to: look(-2.4, 0, 3.7, 10, 0), title: 'FOUR STROKES', count: 'STROKE',
     callouts: [{x: -2.4, y: 0, z: 4.1, dx: 190, dy: -190, lines: ['PISTON', 'UP AND DOWN']}]},
-  {at: 330, move: 40, cam: look(-2.4, 0, 5.4, 11.5, 0), to: look(-2.4, 0, 5.4, 12.5, 0), title: 'THE SPARK', count: 'IGNITION',
-    callouts: [{x: -2.4, y: 0, z: 6.9, dx: 150, dy: 170, lines: ['SPARK PLUG', 'FIRES AT THE TOP']}]},
+  {at: 330, move: 78, cam: look(-2.4, 0, 5.7, 17, 0), to: look(-2.4, 0, 5.4, 20, 0), title: 'THE SPARK', count: 'IGNITION',
+    callouts: [{x: -2.4, y: 0, z: 6.6, dx: 130, dy: 190, lines: ['SPARK PLUG', 'FIRES AT THE TOP']}]},
   {at: 520, move: 44, cam: look(0.2, 0, 3.2, 5.2, 20), to: look(0.3, 0, 3.2, 5.5, 20), title: 'FOUR CYLINDERS', count: 'BANG',
     callouts: [{x: 0, y: 0, z: 6.1, dx: 120, dy: -150, lines: ['FIRING ORDER', '1 - 3 - 4 - 2']}]},
   {at: 720, move: 50, cam: look(0.2, 0, 2.2, 8.5, 0), to: look(1.4, 0, 2.2, 9.5, 0), title: 'CRANKSHAFT', count: 'ROD + CRANK',
     callouts: [{x: -0.8, y: 0, z: 1.2, dx: 90, dy: 230, lines: ['CRANKSHAFT', 'UP-DOWN BECOMES SPIN']}]},
-  {at: 900, move: 50, cam: look(0.2, 0, 3.2, 5.4, 40), to: look(0.2, 0, 3.2, 5.8, 40), title: 'REV IT UP', count: 'RPM',
-    callouts: [{x: 4.2, y: 0, z: 1.2, dx: -190, dy: 180, lines: ['FLYWHEEL', 'KEEPS IT SPINNING']}]},
-  {at: 1110, move: 40, cam: look(0.2, 0, 3.2, HOME_Z, 40), to: look(0.3, 0, 3.2, 5.8, 40), title: 'ALL FROM', title2: 'SMALL BANGS', count: 'IDLE', callouts: []},
+  {at: 900, move: 69, cam: look(4.2, 0, 1.3, 18, 0), to: look(4.4, 0, 1.4, 21, 0), title: 'REV IT UP', count: 'MAX',
+    callouts: [{x: 4.2, y: 0, z: 1.2, dx: -210, dy: 40, lines: ['FLYWHEEL', 'KEEPS IT SPINNING']}]},
+  {at: 1080, move: 40, cam: look(0.2, 0, 3.2, HOME_Z, 40), to: look(0.3, 0, 3.2, 5.8, 40), title: 'ALL FROM', title2: 'SMALL BANGS', count: 'IDLE', callouts: []},
 ];
 
 const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
@@ -103,8 +107,9 @@ export const EngineScene: React.FC = () => {
   const nextAt = STAGES[idx + 1]?.at ?? durationInFrames;
   const rise = spring({frame: frame - stage.at, fps, config: {damping: 200, mass: 0.6}});
   const fade = idx === STAGES.length - 1 ? 1 : interpolate(frame, [nextAt - 45, nextAt - 15], [1, 0], clamp);
-  const endFade = idx === STAGES.length - 1 ? interpolate(frame, [1140, 1156], [1, 0], clamp) : 1;
-  const show = Math.min(rise, fade, endFade);
+  // The closing home beat is trimmed: the title cuts as the end card takes over.
+  const endCut = idx === STAGES.length - 1 ? interpolate(frame, [END_AT - 2, END_AT], [1, 0], clamp) : 1;
+  const show = Math.min(rise, fade, endCut);
   const calloutShow = Math.min(spring({frame: frame - stage.at - 12, fps, config: {damping: 200, mass: 0.7}}), fade);
 
   const psi = PSI[Math.min(frame, 1199)];
@@ -113,14 +118,13 @@ export const EngineScene: React.FC = () => {
   const count =
     stage.count === 'STROKE' ? cylState(psi, 0).stroke
     : stage.count === 'BANG' ? (lastIg ? `BANG ${lastIg.cyl}` : 'BANG')
-    : stage.count === 'RPM' ? `${r} RPM`
     : stage.count;
 
   const mapper = camMap(cam);
   return (
     <AbsoluteFill style={{background: `linear-gradient(180deg, ${C.bgTop} 0%, ${C.bgBottom} 100%)`, overflow: 'hidden'}}>
       {MUSIC ? (
-        <Audio src={staticFile(MUSIC)} volume={(f) => interpolate(f, [0, 30, durationInFrames - 45, durationInFrames], [0, 1, 1, 0], clamp)} />
+        <Audio src={staticFile(MUSIC)} volume={(f) => MUSIC_GAIN * interpolate(f, [0, 30, durationInFrames - 45, durationInFrames], [0, 1, 1, 0], clamp)} />
       ) : null}
 
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} shapeRendering="crispEdges" style={{position: 'absolute', inset: 0}}>
@@ -133,7 +137,7 @@ export const EngineScene: React.FC = () => {
       />
 
       <Title line1={stage.title} line2={stage.title2} show={show} />
-      <Hud value={String(r)} unit="RPM" mag={SLOW.toFixed(2)} count={count} show={Math.min(1, fade)} />
+      <Hud value={String(r)} unit="RPM" mag={(cam.zoom / HOME_Z).toFixed(1)} count={count} show={Math.min(1, fade)} />
       <HudCount count={count} show={Math.min(1, fade)} />
 
       {stage.callouts.map((c, i) => (
@@ -145,9 +149,10 @@ export const EngineScene: React.FC = () => {
         <PixelText size={16} color={C.dim}>SLOW MOTION - REAL RPM SHOWN</PixelText>
       </div>
 
-      {frame >= 1156 ? (
-        <div style={{position: 'absolute', left: 40, right: 40, top: 330, textAlign: 'center', opacity: interpolate(frame, [1156, 1176], [0, 1], clamp)}}>
-          <div><PixelText size={32} color={C.white}>EPISODE 3</PixelText></div>
+      {frame >= END_AT ? (
+        <div style={{position: 'absolute', left: 40, right: 40, top: 330, textAlign: 'center', opacity: interpolate(frame, [END_AT, END_AT + 20], [0, 1], clamp)}}>
+          <div><PixelText size={40} color={C.accent}>PISTON ENGINE</PixelText></div>
+          <div style={{marginTop: 8}}><PixelText size={32} color={C.white}>EPISODE 3</PixelText></div>
           <div style={{marginTop: 16}}><PixelText size={16} color={C.dim}>FOLLOW FOR MORE</PixelText></div>
         </div>
       ) : null}

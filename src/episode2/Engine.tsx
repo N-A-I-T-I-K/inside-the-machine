@@ -30,8 +30,19 @@ const ramp = (hex: string): Mat => ({
   line: shade(hex, 0.2),
 });
 
+/** Gas keeps its stroke colour on the lit faces; only the edge and base are shaded. */
+const gasRamp = (hex: string): Mat => ({
+  hi: mix(hex, '#ffffff', 0.5),
+  top: hex,
+  right: shade(hex, 0.86),
+  left: shade(hex, 0.72),
+  line: shade(hex, 0.34),
+});
+
 const IRON: Mat = {hi: '#9aa6b5', top: '#6b7686', right: '#454e5c', left: '#2e3540', line: '#0c0f14'};
 const CAST: Mat = {hi: '#6f82a0', top: '#4b586c', right: '#343e4e', left: '#232a36', line: '#07090c'};
+/** Back-wall tones the casting fades into when the lens pushes in. */
+const CAST_DEEP: Mat = {hi: '#28313f', top: '#1c222b', right: '#12161c', left: '#0c0f14', line: '#020304'};
 const STEEL = M.lid;
 const BRASS = M.gold;
 
@@ -91,18 +102,60 @@ const discPts = (x: number, r: number, ang: number, teeth: number, map: MapPt) =
   return pts(list, map);
 };
 
+/**
+ * A rod / web as a solid plate. Its width is in world units, so the camera
+ * zoom scales it like every other part; no screen-pixel offsets.
+ */
+const plate = (
+  ink: Ink,
+  map: MapPt,
+  a: [number, number, number],
+  b: [number, number, number],
+  w: number,
+  m: Mat,
+) => {
+  const [ax, ay, az] = a;
+  const [bx, by, bz] = b;
+  const dy = by - ay;
+  const dz = bz - az;
+  const len = Math.hypot(dy, dz) || 1;
+  const oy = (-dz / len) * (w / 2);
+  const oz = (dy / len) * (w / 2);
+  const quad = pts(
+    [
+      [ax, ay + oy, az + oz],
+      [bx, by + oy, bz + oz],
+      [bx, by - oy, bz - oz],
+      [ax, ay - oy, az - oz],
+    ],
+    map,
+  );
+  ink.poly(quad, m.top);
+  ink.line(quad, m.line, true);
+  ink.line(
+    pts(
+      [
+        [ax, ay + oy * 0.55, az + oz * 0.55],
+        [bx, by + oy * 0.55, bz + oz * 0.55],
+      ],
+      map,
+    ),
+    m.hi,
+  );
+};
+
 export const Engine: React.FC<{psi: number; frame: number; map: MapPt; zoom: number}> = ({psi, frame, map, zoom}) => {
   const ink = new Ink();
-  const P = (x: number, y: number, z: number) => pts([[x, y, z]], map)[0];
-  const seg = (a: [number, number, number], b: [number, number, number], c: string, thick = true) => {
-    const p = P(...a);
-    const q = P(...b);
-    ink.line([p, q], c);
-    if (thick) {
-      ink.line([{x: p.x + 2, y: p.y}, {x: q.x + 2, y: q.y}], c);
-      ink.line([{x: p.x + 4, y: p.y}, {x: q.x + 4, y: q.y}], c);
-    }
+  /* The back wall falls into shadow as the lens pushes in, as the board does in Episode 1. */
+  const depth = Math.min(1, Math.max(0, (zoom - 5.4) / 6));
+  const wall: Mat = {
+    hi: mix(CAST.hi, CAST_DEEP.hi, depth),
+    top: mix(CAST.top, CAST_DEEP.top, depth),
+    right: mix(CAST.right, CAST_DEEP.right, depth),
+    left: mix(CAST.left, CAST_DEEP.left, depth),
+    line: mix(CAST.line, CAST_DEEP.line, depth),
   };
+  const P = (x: number, y: number, z: number) => pts([[x, y, z]], map)[0];
 
   /* floor grid */
   const FL = 9;
@@ -112,7 +165,7 @@ export const Engine: React.FC<{psi: number; frame: number; map: MapPt; zoom: num
   }
 
   cube(ink, map, -3.7, -1.3, 0, 7.4, 2.6, 0.5, CAST, {outline: true});
-  cube(ink, map, -3.28, -0.95, WALL_Z0, 6.56, 0.15, WALL_Z1 - WALL_Z0, CAST, {shade: false});
+  cube(ink, map, -3.28, -0.95, WALL_Z0, 6.56, 0.15, WALL_Z1 - WALL_Z0, wall, {shade: false});
 
   /* crank main journal */
   cube(ink, map, -3.7, -0.14, ZC - 0.14, 7.65, 0.28, 0.28, STEEL, {shade: false});
@@ -126,30 +179,32 @@ export const Engine: React.FC<{psi: number; frame: number; map: MapPt; zoom: num
     const s = cylState(psi, i);
     const g = geo(s.a % 360);
 
-    /* rod, crank pin, web */
-    seg([cx, 0, g.pin], [cx, g.py, g.pz], STEEL.top);
-    seg([cx, 0, ZC], [cx, g.py, g.pz], IRON.hi);
+    /* crank web and rod, body width carried in world units */
+    plate(ink, map, [cx, 0, ZC], [cx, g.py, g.pz], 0.5, IRON);
+    plate(ink, map, [cx, 0, g.pin], [cx, g.py, g.pz], 0.34, STEEL);
     cube(ink, map, cx - 0.16, g.py - 0.16, g.pz - 0.16, 0.32, 0.32, 0.32, BRASS, {shade: false});
     /* piston */
     cube(ink, map, cx - 0.65, -0.65, g.pin - 0.1, 1.3, 1.3, 0.7, STEEL);
     ink.line([P(cx - 0.65, 0.65, g.pin + 0.42), P(cx + 0.65, 0.65, g.pin + 0.42)], STEEL.line);
     ink.line([P(cx - 0.65, 0.65, g.pin + 0.52), P(cx + 0.65, 0.65, g.pin + 0.52)], STEEL.line);
 
-    /* gas: its colour is the stroke */
+    /* gas: its colour is the stroke; outlined and based like the solid parts */
     const top = g.pin + 0.6;
     const gh = HEAD_Z - top;
     if (gh > 0.02) {
-      const gm = ramp(gasColor(s));
-      cube(ink, map, cx - 0.72, -0.7, top, 1.44, 1.4, gh, gm, {outline: false, shade: false});
+      const gm = gasRamp(gasColor(s));
+      cube(ink, map, cx - 0.72, -0.7, top, 1.44, 1.4, gh, gm);
       if (s.a < 90) {
-        const core = ramp(mix(FLAME[0], FLAME[1], s.a / 90));
-        cube(ink, map, cx - 0.4, -0.45, top + 0.1, 0.8, 0.9, Math.max(0.05, gh - 0.2), core, {outline: false, shade: false});
+        const core = gasRamp(mix(FLAME[0], FLAME[1], s.a / 90));
+        cube(ink, map, cx - 0.4, -0.45, top + 0.1, 0.8, 0.9, Math.max(0.05, gh - 0.2), core, {shade: false});
       }
     }
 
-    /* liner: front corner posts and sill so the chamber reads as a cylinder */
-    [-0.72, 0.72].forEach((dx) => ink.line([P(cx + dx, 0.7, WALL_Z0), P(cx + dx, 0.7, WALL_Z1)], STEEL.right));
-    ink.line([P(cx - 0.72, 0.7, WALL_Z0), P(cx + 0.72, 0.7, WALL_Z0)], STEEL.right);
+    /* liner: front corner posts and sill as small solid cubes */
+    [-0.72, 0.72].forEach((dx) =>
+      cube(ink, map, cx + dx - 0.08, 0.62, WALL_Z0, 0.16, 0.16, WALL_Z1 - WALL_Z0, STEEL, {shade: false}),
+    );
+    cube(ink, map, cx - 0.72, 0.62, WALL_Z0, 1.44, 0.16, 0.16, STEEL, {shade: false});
 
     /* valves: intake opens 360-540, exhaust 180-360 */
     const inL = s.a >= 360 && s.a < 540 ? 0.32 * Math.sin(rad(((s.a - 360) / 180) * 180)) : 0;
@@ -170,25 +225,9 @@ export const Engine: React.FC<{psi: number; frame: number; map: MapPt; zoom: num
 
   /* head + plugs */
   cube(ink, map, -3.4, -1.0, HEAD_Z, 6.8, 2.0, 0.7, CAST);
-  CX.forEach((cx, i) => {
+  CX.forEach((cx) => {
     cube(ink, map, cx - 0.12, -0.12, HEAD_Z + 0.7, 0.24, 0.24, 0.6, STEEL, {shade: false});
     cube(ink, map, cx - 0.07, -0.07, HEAD_Z + 1.3, 0.14, 0.14, 0.25, BRASS, {shade: false});
-    const s = cylState(psi, i);
-    /* exhaust puff leaves the exhaust side, intake charge drops in the other */
-    if (s.a >= 180 && s.a < 360) {
-      for (let k = 0; k < 3; k++) {
-        const t = mod((s.a - 180) / 180 + k / 3, 1);
-        const sz = 0.38 * (1 - t * 0.5);
-        cube(ink, map, cx + 0.32 - sz / 2, -sz / 2, HEAD_Z + 0.75 + t * 1.8, sz, sz, sz, ramp(mix('#aab3bf', '#4b5563', t)), {outline: false, shade: false});
-      }
-    }
-    if (s.a >= 360 && s.a < 540) {
-      for (let k = 0; k < 3; k++) {
-        const t = mod((s.a - 360) / 180 + k / 3, 1);
-        const sz = 0.3;
-        cube(ink, map, cx - 0.32 - sz / 2, -sz / 2, HEAD_Z + 0.75 + (1 - t) * 1.8, sz, sz, sz, ramp('#7fc4ef'), {outline: false, shade: false});
-      }
-    }
   });
 
   /* flywheel, full crank speed, with timing mark */
