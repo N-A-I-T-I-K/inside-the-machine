@@ -57,7 +57,7 @@ const Smoke: React.FC<{frame: number; map: MapPt}> = ({frame, map}) => {
     {x: COLLECTOR.x, y: COLLECTOR.y, z: COLLECTOR.z + 0.4},
     {x: TURBO.x + 0.5, y: TURBO.y, z: TURBO.z + 0.4},
   ];
-  const N = 7;
+  const N = 5;
   for (const s of sources) {
     for (let i = 0; i < N; i++) {
       const seed = i * 1.7 + (s.x > 3 ? 11 : 0);
@@ -65,7 +65,7 @@ const Smoke: React.FC<{frame: number; map: MapPt}> = ({frame, map}) => {
       const z = s.z + t * 3.2;
       const x = s.x + Math.sin(seed + frame * 0.05) * 0.25 + t * 0.4;
       const y = s.y + Math.cos(seed) * 0.25 - t * 0.2;
-      const sz = 0.5 + t * 0.9;
+      const sz = 0.42 + t * 0.7;
       const col = mix('#aab3bf', '#3a4250', t * 0.8);
       const a = pts(
         [
@@ -91,8 +91,8 @@ const Shimmer: React.FC<{frame: number; map: MapPt}> = ({frame, map}) => {
   if (rpmExact(frame) < 1600) return <g />;
   const cx = (COLLECTOR.x + TURBO.x) / 2;
   const cy = COLLECTOR.y;
-  const rows = 7;
-  const span = 2.6;
+  const rows = 4;
+  const span = 1.7;
   for (let r = 0; r < rows; r++) {
     const z = COLLECTOR.z + 0.6 + r * 0.32;
     const wob = Math.sin(frame * 0.18 + r * 0.9) * 0.18;
