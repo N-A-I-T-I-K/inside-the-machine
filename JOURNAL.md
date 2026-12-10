@@ -48,3 +48,19 @@ stage. Music was the last missing piece of the format.
 
 Unsure: whether the CI artifacts actually contain audio — `-map 0:a?` means a
 silent render still passes, so it has to be checked, not assumed.
+
+## R4 - 2026-12-10 (glm-test branch)
+
+Changed: merged GLM's Episode 2 pass on a 50 s cut -- 13 stages, timing chain,
+cam lobes, injectors, exhaust manifold + turbo art, FX (spark burst, smoke,
+heat shimmer), four gauge widgets, and four 50 s synthesized SFX stems under the
+music bed (SFX_GAIN 0.45). Kept groups 1-3: HUD multiplier from zoom, end card
+with a fade-to-dark plate, spark dive + flywheel push cams, gasRamp combustion,
+world-unit plate widths, liner cubes, CAST_DEEP wall.
+
+Because: the 40 s cut could not hold the extra part stages, and GLM's stem set
+is authored to 50.000 s exactly, so the frames and the audio had to agree.
+
+Unsure: whether the exhaust stage still reads as smoke rather than dither
+noise now the puffs are thinner; and whether the timing chain reads as a chain
+rather than a dotted strip at 1x.
