@@ -16,7 +16,7 @@ export const RemotionRoot: React.FC = () => (
     <Composition
       id="Engine"
       component={EngineScene}
-      durationInFrames={1200}
+      durationInFrames={1500}
       fps={30}
       width={720}
       height={1280}

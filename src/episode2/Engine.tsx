@@ -8,11 +8,18 @@ import {cube, flat, up} from '../pixel/Cpu';
 export const ZC = 1.2; // crank axis height
 const R = 0.55; // crank throw
 const LR = 2.1; // rod length
-const CX = [-2.4, -0.8, 0.8, 2.4]; // cylinder centres along x
+export const CX = [-2.4, -0.8, 0.8, 2.4]; // cylinder centres along x
 export const FIRE_OFF = [0, 540, 180, 360]; // cycle angle at which each cylinder fires (order 1-3-4-2)
 const WALL_Z0 = 1.7;
 const WALL_Z1 = 5.4;
 export const HEAD_Z = 5.4;
+export const CAM_Z = 6.55; // camshaft axis (above head top 6.1)
+export const INJ_Z = 6.2; // injector body base
+export const CHAIN_X = -3.85; // timing chain end face (outside the block so it reads)
+export const FAN_X = -4.15; // cooling fan / pulley end
+export const MANI_Y = 1.5; // exhaust manifold offset in +y
+export const COLLECTOR = {x: 2.4, y: 1.6, z: 4.6}; // exhaust manifold collector (smoke/shimmer anchor)
+export const TURBO = {x: 3.0, y: 1.9, z: 1.5, r: 0.42}; // turbo centre + housing radius
 
 const shade = (hex: string, k: number) => {
   const c = (i: number) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) * k)));
@@ -45,6 +52,18 @@ const CAST: Mat = {hi: '#6f82a0', top: '#4b586c', right: '#343e4e', left: '#232a
 const CAST_DEEP: Mat = {hi: '#28313f', top: '#1c222b', right: '#12161c', left: '#0c0f14', line: '#020304'};
 const STEEL = M.lid;
 const BRASS = M.gold;
+// Aluminium cooling fins.
+const FINS: Mat = {hi: '#cdd6df', top: '#9aa6b2', right: '#6a727d', left: '#484f59', line: '#12161b'};
+// Dark plastic / steel fan.
+const FAN: Mat = {hi: '#3a4250', top: '#262c36', right: '#1a1f27', left: '#11151b', line: '#05070a'};
+// Hot exhaust iron: base cast, ramps toward dull red as it nears the turbo.
+const HOT = (t: number): Mat => ({
+  hi: mix('#6f82a0', '#d6402a', t),
+  top: mix('#4b586c', '#9e2a1c', t),
+  right: mix('#343e4e', '#6e1c12', t),
+  left: mix('#232a36', '#4a130c', t),
+  line: '#07090c',
+});
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const mod = (a: number, n: number) => ((a % n) + n) % n;
@@ -102,6 +121,16 @@ const discPts = (x: number, r: number, ang: number, teeth: number, map: MapPt) =
   return pts(list, map);
 };
 
+/** Polygon in the y-z plane at an arbitrary world x and centre z. */
+const discPtsZ = (x: number, cy: number, cz: number, r: number, ang: number, map: MapPt) => {
+  const list: [number, number, number][] = [];
+  for (let k = 0; k < 24; k++) {
+    const t = rad(ang + (k * 360) / 24);
+    list.push([x, cy + r * Math.cos(t), cz + r * Math.sin(t)]);
+  }
+  return pts(list, map);
+};
+
 /**
  * A rod / web as a solid plate. Its width is in world units, so the camera
  * zoom scales it like every other part; no screen-pixel offsets.
@@ -144,6 +173,10 @@ const plate = (
   );
 };
 
+/** Pipe run as a world-width plate, so it scales with the lens like the rods. */
+const pipe = (ink: Ink, map: MapPt, a: [number, number, number], b: [number, number, number], hex: string, w = 0.18) =>
+  plate(ink, map, a, b, w, ramp(hex));
+
 export const Engine: React.FC<{psi: number; frame: number; map: MapPt; zoom: number}> = ({psi, frame, map, zoom}) => {
   const ink = new Ink();
   /* The back wall falls into shadow as the lens pushes in, as the board does in Episode 1. */
@@ -164,8 +197,51 @@ export const Engine: React.FC<{psi: number; frame: number; map: MapPt; zoom: num
     ink.line([P(-FL, g, 0), P(FL, g, 0)], '#121b28');
   }
 
+  /* ---- far end first: timing chain + sprockets + fan (so cylinders paint over) ---- */
+  const cAng = -psi; // crank spin
+  const camAng = -psi / 2; // cam spins at half crank (4-stroke)
+  const cs = discPtsZ(CHAIN_X, 0, ZC, 0.32, cAng, map);
+  ink.poly(cs, IRON.top);
+  ink.line(cs, IRON.line, true);
+  const ms = discPtsZ(CHAIN_X, 0, CAM_Z, 0.42, camAng, map);
+  ink.poly(ms, STEEL.top);
+  ink.line(ms, STEEL.line, true);
+  const mkAng = rad(camAng);
+  ink.rect(
+    P(CHAIN_X, 0.36 * Math.cos(mkAng), CAM_Z + 0.36 * Math.sin(mkAng)).x - 3,
+    P(CHAIN_X, 0, CAM_Z).y - 3,
+    6,
+    6,
+    C.white,
+  );
+  pipe(ink, map, [CHAIN_X, -0.18, ZC + 0.32], [CHAIN_X, -0.18, CAM_Z - 0.42], STEEL.top, 0.1);
+  pipe(ink, map, [CHAIN_X, 0.18, ZC + 0.32], [CHAIN_X, 0.18, CAM_Z - 0.42], STEEL.top, 0.1);
+  // rungs so the two runs read as a chain, not a slab
+  for (let z = ZC + 0.32; z < CAM_Z - 0.42; z += 0.12) {
+    ink.line([P(CHAIN_X, -0.18, z), P(CHAIN_X, 0.18, z)], IRON.line);
+  }
+  cube(ink, map, CHAIN_X - 0.5, -0.18, ZC + 0.1, 0.5, 0.36, 0.3, CAST, {shade: false, rim: false}); // tensioner
+
+  // cooling fan at the pulley end (spins ~1.2x crank)
+  const fanAng = -psi * 1.2;
+  cube(ink, map, FAN_X - 0.06, -1.45, ZC - 0.25, 0.12, 0.5, 0.5, FAN, {shade: false}); // hub
+  const hub = P(FAN_X, -1.3, ZC);
+  for (let b = 0; b < 6; b++) {
+    const a = rad(fanAng + b * 60);
+    const tip = P(FAN_X, -1.3 + 0.75 * Math.cos(a), ZC + 0.75 * Math.sin(a));
+    ink.line([hub, tip], FAN.top);
+    ink.line([{x: hub.x, y: hub.y + 2}, {x: tip.x, y: tip.y + 2}], FAN.right);
+  }
+  ink.line(discPtsZ(FAN_X, -1.3, ZC, 0.78, fanAng, map), FAN.line, true);
+
+  /* ---- block + back wall ---- */
   cube(ink, map, -3.7, -1.3, 0, 7.4, 2.6, 0.5, CAST, {outline: true});
   cube(ink, map, -3.28, -0.95, WALL_Z0, 6.56, 0.15, WALL_Z1 - WALL_Z0, wall, {shade: false});
+
+  /* cooling fins on the block front face (-y), drawn after the base so they sit proud */
+  for (let fx = -3.35; fx <= 3.35; fx += 0.32) {
+    cube(ink, map, fx - 0.04, -1.62, 0.55, 0.08, 0.34, WALL_Z0 - 0.55, FINS, {shade: false, rim: false});
+  }
 
   /* crank main journal */
   cube(ink, map, -3.7, -0.14, ZC - 0.14, 7.65, 0.28, 0.28, STEEL, {shade: false});
@@ -229,6 +305,69 @@ export const Engine: React.FC<{psi: number; frame: number; map: MapPt; zoom: num
     cube(ink, map, cx - 0.12, -0.12, HEAD_Z + 0.7, 0.24, 0.24, 0.6, STEEL, {shade: false});
     cube(ink, map, cx - 0.07, -0.07, HEAD_Z + 1.3, 0.14, 0.14, 0.25, BRASS, {shade: false});
   });
+
+  /* ---- camshaft + lobes (SOHC, spins at half crank). Lobes over each valve. ---- */
+  cube(ink, map, -3.45, -0.1, CAM_Z - 0.1, 6.9, 0.2, 0.2, STEEL, {shade: false, rim: false});
+  CX.forEach((cx) => {
+    [-0.32, 0.32].forEach((dx) => {
+      const lobe = discPtsZ(cx + dx, 0, CAM_Z, 0.16, camAng + (dx < 0 ? 90 : 270), map);
+      ink.poly(lobe, STEEL.hi);
+      ink.line(lobe, STEEL.line, true);
+    });
+  });
+
+  /* ---- fuel injectors (DI, above intake side) + spray during intake stroke ---- */
+  CX.forEach((cx, i) => {
+    cube(ink, map, cx - 0.32 - 0.11, -0.7, INJ_Z, 0.22, 0.22, 0.9, STEEL, {shade: false});
+    cube(ink, map, cx - 0.32 - 0.16, -0.75, INJ_Z + 0.85, 0.32, 0.32, 0.18, BRASS, {shade: false});
+    const s = cylState(psi, i);
+    if (s.a >= 360 && s.a < 540) {
+      const p = (s.a - 360) / 180;
+      for (let d = 0; d < 5; d++) {
+        const tt = mod(p + d / 5, 1);
+        const dy = -0.5 + tt * 0.5;
+        const dz = INJ_Z - tt * 0.5;
+        const sz = 0.09;
+        flat(ink, map, cx - 0.32 - sz / 2, dy - sz / 2, dz, sz, sz, '#7fc4ef');
+      }
+    }
+  });
+
+  /* ---- exhaust manifold: 4 pipes merging to the turbo. Hotter toward the turbo. ---- */
+  const collector = {x: 2.4, y: MANI_Y + 0.1, z: 4.6};
+  CX.forEach((cx, i) => {
+    const t = i / 3; // 0 at cyl1 (cold end) -> 1 at cyl4 (turbo end)
+    const m = HOT(0.15 + t * 0.5);
+    const exPort: [number, number, number] = [cx + 0.32, 0.5, HEAD_Z - 0.2];
+    const elbow: [number, number, number] = [cx + 0.32, MANI_Y - 0.2, 5.2];
+    pipe(ink, map, exPort, elbow, m.right);
+    pipe(ink, map, elbow, [collector.x + (i - 1.5) * 0.25, collector.y, collector.z], m.right);
+  });
+  // collector + glow
+  cube(ink, map, collector.x - 0.3, collector.y - 0.3, collector.z - 0.3, 0.6, 0.6, 0.6, HOT(0.7), {shade: false});
+  // downpipe to turbo turbine inlet
+  pipe(ink, map, [collector.x, collector.y, collector.z - 0.6], [TURBO.x, TURBO.y, TURBO.z + 0.4], HOT(0.85).right);
+
+  /* ---- turbocharger: turbine (hot) + compressor (cold), spinning fast ---- */
+  const turbAng = -psi * 3;
+  cube(ink, map, TURBO.x - 0.2, TURBO.y - 0.2, TURBO.z - 0.2, 0.4, 0.4, 0.4, HOT(0.6), {shade: false});
+  const tw = discPtsZ(TURBO.x, TURBO.y, TURBO.z, TURBO.r, turbAng, map);
+  ink.poly(tw, HOT(0.5).top);
+  ink.line(tw, HOT(0.5).line, true);
+  cube(ink, map, TURBO.x + 0.5 - 0.2, TURBO.y - 0.2, TURBO.z - 0.2, 0.4, 0.4, 0.4, FINS, {shade: false});
+  const cw = discPtsZ(TURBO.x + 0.5, TURBO.y, TURBO.z, TURBO.r, turbAng, map);
+  ink.poly(cw, FINS.top);
+  ink.line(cw, FINS.line, true);
+  for (let b = 0; b < 5; b++) {
+    const a = rad(turbAng + b * 72);
+    ink.line(
+      [P(TURBO.x + 0.5, TURBO.y, TURBO.z), P(TURBO.x + 0.5, TURBO.y + TURBO.r * Math.cos(a), TURBO.z + TURBO.r * Math.sin(a))],
+      FINS.hi,
+    );
+  }
+  // boost pipe from compressor up to intake manifold
+  pipe(ink, map, [TURBO.x + 0.5, TURBO.y, TURBO.z + 0.4], [TURBO.x + 0.5, MANI_Y - 0.3, 4.8], FINS.right, 0.2);
+  pipe(ink, map, [TURBO.x + 0.5, MANI_Y - 0.3, 4.8], [-1.0, MANI_Y - 0.3, 4.8], FINS.right, 0.2);
 
   /* flywheel, full crank speed, with timing mark */
   {
