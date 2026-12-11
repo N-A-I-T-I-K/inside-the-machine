@@ -42,4 +42,5 @@ contradicts `BRIEF.md`, `BRIEF.md` wins and the other file is the bug.
 - [done] Reference video analysed (GLM), reviewed (Claude), pack built (ref/).
 - [done] Skeleton: src/template/*, src/episode3/chapters.ts, Drill.tsx (HUD + banners + flashes + audio, no art), Root.tsx + render.yml option, ref/ pack, drill.mp3.
 - [done] Scene 1 (0-4 s): art/DrillWide (wide + cam punch-in), ScrewShot, ChuckHero, GearFace, Scene1 selector. Ladder now read off the frames: 15360/7680/3840/1920/960/960/480/120/15 at 0/0.5/1/1.5/2/2.5/3/3.5/4 s; TOO FAST TO SEE starts at 1.5 s (f004), LCD scrambles 2.5-3.0 s.
-- [next] Scene 2: motor (4-8 s).
+- [done] Scene 2 (4-8 s): art/MotorCutaway, mounted 120-239. Strings off the frames, not the table: COIL and MAGNET are leader-line callouts (COIL 120-179, MAGNET 150-179), so beat 120 has no sub; LCD adds 30 at 5.0 s (512x, pill at 150). Stator shoes sit on the top/bottom coils, move to the side coils at 4.5 s, swap polarity at 6.0 s and back at 7.5 s; bar sweeps 0/-54/-40/-4/+3 deg then half-turns 210-224.
+- [next] Scene 3: gears (8-12 s).

@@ -14,6 +14,7 @@ import {
   rpmAt,
 } from './chapters';
 import {Scene1, SCENE1_END} from './art/Scene1';
+import {MotorCutaway, SCENE2_END} from './art/MotorCutaway';
 
 /**
  * Episode 3 skeleton: audio, navy backdrop, persistent HUD, chapter banners and
@@ -75,6 +76,7 @@ export const Drill: React.FC = () => {
       <Audio src={staticFile('music/drill.mp3')} />
 
       {frame < SCENE1_END ? <Scene1 frame={frame} /> : null}
+      {frame >= SCENE1_END && frame < SCENE2_END ? <MotorCutaway frame={frame} /> : null}
 
       <Hud
         frame={frame}

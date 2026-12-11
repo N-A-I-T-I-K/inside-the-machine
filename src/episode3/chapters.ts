@@ -30,7 +30,8 @@ const RPM_KEYS: ReadonlyArray<readonly [number, number]> = [
   [90, 480], // 32x SLOWER (f007)
   [105, 120], // 128x SLOW (f008)
   [120, 15], // 1024x SLOW (f009)
-  [180, 60], // 256x SLOW
+  [150, 30], // 512x SLOW (f011)
+  [180, 60], // 256x SLOW (f013)
   [240, 120], // 128x SLOW
   [300, 240], // 64x SLOWER
   [360, 480], // 32x SLOWER
@@ -98,7 +99,8 @@ export const BEATS: Beat[] = [
     pillFlashAt: null,
   },
   {from: 45, title: [P('TOO FAST TO SEE')], sub: null, pillFlashAt: null, glitch: 0.85, glitchFrom: 75},
-  {from: 120, title: [P('WHAT SPINS IT?')], sub: [P('COIL')], badge: 1, pillFlashAt: 150},
+  // COIL is a leader-line callout, not a sub-banner (f009/f010).
+  {from: 120, title: [P('WHAT SPINS IT?')], sub: null, badge: 1, pillFlashAt: 150},
   {from: 180, title: [P('WHAT SPINS IT?')], sub: [P('COILS PULL A MAGNET')], badge: 1, pillFlashAt: 180},
   {from: 240, title: [P('WHY GEARS?')], sub: [P('SUN GEAR')], badge: 2, pillFlashAt: 240},
   {from: 300, title: [P('WHY GEARS?')], sub: [P('16x STRONGER')], badge: 2, pillFlashAt: 300},
