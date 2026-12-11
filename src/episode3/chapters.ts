@@ -22,17 +22,18 @@ export const PILL_FLASH_FRAMES = 15;
  * value on screen is a true 15,360 / slow-factor.
  */
 const RPM_KEYS: ReadonlyArray<readonly [number, number]> = [
-  [0, 15360], // REAL SPEED
-  [15, 7680], // 2x SLOWER
-  [30, 3840], // 4x SLOWER
-  [45, 1920], // 8x SLOWER
-  [60, 960], // 16x SLOWER
-  [120, 15], // 1024x SLOW
-  [150, 30], // flash at t=5.0 (f011)
-  [180, 60], // 256x SLOW (f014)
+  [0, 15360], // REAL SPEED (f001)
+  [15, 7680], // 2x SLOWER (f002)
+  [30, 3840], // 4x SLOWER (f003)
+  [45, 1920], // 8x SLOWER (f004)
+  [60, 960], // 16x SLOWER (f005, f006)
+  [90, 480], // 32x SLOWER (f007)
+  [105, 120], // 128x SLOW (f008)
+  [120, 15], // 1024x SLOW (f009)
+  [180, 60], // 256x SLOW
   [240, 120], // 128x SLOW
-  [300, 240], // 64x SLOWER (f021)
-  [360, 480], // 32x SLOWER (f025)
+  [300, 240], // 64x SLOWER
+  [360, 480], // 32x SLOWER
   [420, 480], // hold
   [480, 960], // 16x SLOWER
   [540, 1920], // 8x SLOWER
@@ -80,6 +81,8 @@ export type Beat = {
   pillFlashAt: number | null;
   /** 0..1 LCD scramble (TOO FAST TO SEE). */
   glitch?: number;
+  /** First frame of the scramble; defaults to the beat's own start. */
+  glitchFrom?: number;
 };
 
 /**
@@ -94,7 +97,7 @@ export const BEATS: Beat[] = [
     sub: [P('15,360 RPM: FASTER THAN F1')],
     pillFlashAt: null,
   },
-  {from: 60, title: [P('TOO FAST TO SEE')], sub: null, pillFlashAt: null, glitch: 0.85},
+  {from: 45, title: [P('TOO FAST TO SEE')], sub: null, pillFlashAt: null, glitch: 0.85, glitchFrom: 75},
   {from: 120, title: [P('WHAT SPINS IT?')], sub: [P('COIL')], badge: 1, pillFlashAt: 150},
   {from: 180, title: [P('WHAT SPINS IT?')], sub: [P('COILS PULL A MAGNET')], badge: 1, pillFlashAt: 180},
   {from: 240, title: [P('WHY GEARS?')], sub: [P('SUN GEAR')], badge: 2, pillFlashAt: 240},
@@ -105,7 +108,7 @@ export const BEATS: Beat[] = [
   {from: 540, title: [P('ALL TOGETHER')], sub: null, pillFlashAt: 540},
   {from: 600, title: [P('WHAT POWERS IT?')], sub: [P('TRIGGER, BATTERY')], badge: 5, pillFlashAt: 600},
   {from: 660, title: [P('TOO TIGHT?')], sub: null, pillFlashAt: null},
-  {from: 720, title: null, sub: null, pillFlashAt: 720, glitch: 0.35},
+  {from: 720, title: null, sub: null, pillFlashAt: 720, glitch: 0.35, glitchFrom: 720},
   {from: 780, title: [P('256 TURNS A SECOND')], sub: null, pillFlashAt: null},
   // End card takes over here; the sign is drawn by the scene, not a banner.
   {from: 819, title: null, sub: null, pillFlashAt: null},
@@ -132,6 +135,15 @@ export const beatAt = (frame: number): Beat => {
 export const isPillFlash = (frame: number): boolean => {
   const {pillFlashAt} = beatAt(frame);
   return pillFlashAt !== null && frame >= pillFlashAt && frame < pillFlashAt + PILL_FLASH_FRAMES;
+};
+
+/** 0..1 LCD scramble for this frame; 0 outside the "too fast to see" window. */
+export const glitchAt = (frame: number): number => {
+  const beat = beatAt(frame);
+  if (beat.glitch === undefined) {
+    return 0;
+  }
+  return frame >= (beat.glitchFrom ?? beat.from) ? beat.glitch : 0;
 };
 
 /** What the speed pill reads on this frame. */

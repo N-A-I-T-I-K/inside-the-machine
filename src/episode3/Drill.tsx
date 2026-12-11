@@ -9,9 +9,11 @@ import {
   FLASHES,
   FLASH_FRAMES,
   beatAt,
+  glitchAt,
   pillAt,
   rpmAt,
 } from './chapters';
+import {Scene1, SCENE1_END} from './art/Scene1';
 
 /**
  * Episode 3 skeleton: audio, navy backdrop, persistent HUD, chapter banners and
@@ -60,10 +62,6 @@ export const Drill: React.FC = () => {
   const pill = pillAt(frame);
   const rpm = rpmAt(frame);
   const flashing = FLASHES.some((at) => frame >= at && frame < at + FLASH_FRAMES);
-  const show = interpolate(frame - beat.from, [0, 5], [0, 1], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
 
   return (
     <AbsoluteFill style={{background: PAL.navy, overflow: 'hidden'}}>
@@ -76,17 +74,19 @@ export const Drill: React.FC = () => {
 
       <Audio src={staticFile('music/drill.mp3')} />
 
+      {frame < SCENE1_END ? <Scene1 frame={frame} /> : null}
+
       <Hud
         frame={frame}
         speed={pill.label}
         faster={pill.faster}
         rpm={rpm}
         level={eqLevel(rpm)}
-        glitch={beat.glitch ?? 0}
+        glitch={glitchAt(frame)}
         handle={HANDLE}
       />
 
-      <Banner title={beat.title} sub={beat.sub} badge={beat.badge} show={show} />
+      <Banner title={beat.title} sub={beat.sub} badge={beat.badge} />
 
       {frame >= END_CARD_FROM ? <EndCard frame={frame} /> : null}
 

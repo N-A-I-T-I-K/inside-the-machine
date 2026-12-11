@@ -54,6 +54,12 @@ export const PAL = {
   steelOff: '#2A3350',
 
   orange: '#E0702A',
+  /** Ep3 drill world: copper girder shading and the brown wall behind it. */
+  copper: '#D08840',
+  brown: '#6B3418',
+  brownMid: '#7C421F',
+  brownDeep: '#3A1C0C',
+  brownNight: '#2A1208',
 } as const;
 
 /**

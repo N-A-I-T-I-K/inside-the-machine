@@ -41,4 +41,5 @@ contradicts `BRIEF.md`, `BRIEF.md` wins and the other file is the bug.
 - [done] Ep1 CPU, Ep2 Engine finished and uploaded.
 - [done] Reference video analysed (GLM), reviewed (Claude), pack built (ref/).
 - [done] Skeleton: src/template/*, src/episode3/chapters.ts, Drill.tsx (HUD + banners + flashes + audio, no art), Root.tsx + render.yml option, ref/ pack, drill.mp3.
-- [next] Scene 1: opening + title + TOO FAST TO SEE (0-4 s).
+- [done] Scene 1 (0-4 s): art/DrillWide (wide + cam punch-in), ScrewShot, ChuckHero, GearFace, Scene1 selector. Ladder now read off the frames: 15360/7680/3840/1920/960/960/480/120/15 at 0/0.5/1/1.5/2/2.5/3/3.5/4 s; TOO FAST TO SEE starts at 1.5 s (f004), LCD scrambles 2.5-3.0 s.
+- [next] Scene 2: motor (4-8 s).
