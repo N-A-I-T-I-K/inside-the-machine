@@ -59,6 +59,40 @@ export const rpmAt = (frame: number): number => {
 /** 15,360 / displayed RPM. Always a whole power of two here. */
 export const slowFactor = (rpm: number): number => Math.round(15360 / rpm);
 
+/**
+ * FORCE readout on the numbered collar, measured off f028-f032: 1 at 13.5 s,
+ * 2 at 14.0, 4 at 14.5, 6 at 15.0, 3 at 15.5. The first key holds from 12 s.
+ */
+const FORCE_KEYS: ReadonlyArray<readonly [number, number]> = [
+  [360, 1],
+  [405, 1],
+  [420, 2],
+  [435, 4],
+  [450, 6],
+  [465, 3],
+];
+
+/**
+ * Fractional collar position, eased between keys so the numerals slide from
+ * slot to slot instead of popping. Rounded it is always a key value.
+ */
+export const forceSpin = (frame: number): number => {
+  let a = FORCE_KEYS[0];
+  for (let i = 1; i < FORCE_KEYS.length; i++) {
+    const b = FORCE_KEYS[i];
+    if (frame < b[0]) {
+      const t = (frame - a[0]) / (b[0] - a[0]);
+      const e = t * t * (3 - 2 * t);
+      return a[1] + (b[1] - a[1]) * e;
+    }
+    a = b;
+  }
+  return a[1];
+};
+
+/** The value on the FORCE chip / under the leader line this frame. */
+export const forceAt = (frame: number): number => Math.round(forceSpin(frame));
+
 /** The slow label under the flash: `1024x SLOW`, `64x SLOWER`, `REAL SPEED`. */
 export const pillLabel = (rpm: number): string => {
   const f = slowFactor(rpm);
@@ -105,7 +139,8 @@ export const BEATS: Beat[] = [
   // SUN GEAR / PLANETS / RING GEAR are leader-line callouts, not sub-banners.
   {from: 240, title: [P('WHY GEARS?')], sub: null, badge: 2, pillFlashAt: 240},
   {from: 300, title: [P('WHY GEARS?')], sub: [P('16x STRONGER')], badge: 2, pillFlashAt: 300},
-  {from: 360, title: [P('WHY THE NUMBERS?')], sub: [P('BALLS')], badge: 3, pillFlashAt: 360},
+  // BALLS is a leader-line callout too (f026), not a sub-banner.
+  {from: 360, title: [P('WHY THE NUMBERS?')], sub: null, badge: 3, pillFlashAt: 360},
   {from: 420, title: [P('WHY THE NUMBERS?')], sub: [P('TIGHTER SPRING = MORE FORCE')], badge: 3, pillFlashAt: null},
   {from: 480, title: [P('WHAT HOLDS THE BIT?')], sub: [P('JAWS, BIT')], badge: 4, pillFlashAt: 480},
   {from: 540, title: [P('ALL TOGETHER')], sub: null, pillFlashAt: 540},
