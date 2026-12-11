@@ -9,6 +9,7 @@ on:
         options:
           - Machine
           - Engine
+          - Drill
         default: Machine
 
 jobs:

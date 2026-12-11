@@ -1,0 +1,99 @@
+import React from 'react';
+import {AbsoluteFill, Audio, interpolate, staticFile, useCurrentFrame} from 'remotion';
+import {Hud} from '../template/Hud';
+import {Banner} from '../template/Banner';
+import {HARD_SHADOW, PAL, FONT_BANNER, FONT_SMALL} from '../template/theme';
+import {
+  DURATION_IN_FRAMES,
+  END_CARD_FROM,
+  FLASHES,
+  FLASH_FRAMES,
+  beatAt,
+  pillAt,
+  rpmAt,
+} from './chapters';
+
+/**
+ * Episode 3 skeleton: audio, navy backdrop, persistent HUD, chapter banners and
+ * the hard white cuts. No machine art yet — scenes 1-8 fill the space between
+ * the HUD and the banner.
+ */
+
+const HANDLE = '@ENGINEEREDWITHIN1';
+
+/** Equaliser fill. It never empties: the reference keeps ~10 bars lit at 15 rpm. */
+const eqLevel = (rpm: number): number => Math.min(1, 0.7 + 0.3 * Math.pow(rpm / 15360, 0.22));
+
+const EndCard: React.FC<{frame: number}> = ({frame}) => {
+  const pop = interpolate(frame - END_CARD_FROM, [0, 4], [0.92, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  return (
+    <AbsoluteFill style={{alignItems: 'center', justifyContent: 'center'}}>
+      <div style={{transform: `scale(${pop})`, background: PAL.ink, padding: 4, boxShadow: HARD_SHADOW}}>
+        <div
+          style={{
+            background: PAL.cream,
+            border: `4px solid ${PAL.gold}`,
+            padding: '30px 36px',
+            textAlign: 'center',
+          }}
+        >
+          <div style={{fontFamily: FONT_BANNER, fontSize: 56, lineHeight: 1, color: PAL.red}}>FOLLOW</div>
+          <div style={{fontFamily: FONT_BANNER, fontSize: 40, lineHeight: 1.1, color: PAL.ink, marginTop: 10}}>
+            FOR MORE
+          </div>
+          <div style={{fontFamily: FONT_BANNER, fontSize: 32, lineHeight: 1.2, color: PAL.ink}}>
+            CONTENT LIKE THIS
+          </div>
+          <div style={{fontFamily: FONT_SMALL, fontSize: 17, color: PAL.ink, marginTop: 20}}>{HANDLE}</div>
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+export const Drill: React.FC = () => {
+  const frame = useCurrentFrame();
+  const beat = beatAt(frame);
+  const pill = pillAt(frame);
+  const rpm = rpmAt(frame);
+  const flashing = FLASHES.some((at) => frame >= at && frame < at + FLASH_FRAMES);
+  const show = interpolate(frame - beat.from, [0, 5], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+
+  return (
+    <AbsoluteFill style={{background: PAL.navy, overflow: 'hidden'}}>
+      {/* Baked glow is allowed in Ep3: one soft pool of light from upper-left. */}
+      <AbsoluteFill
+        style={{
+          background: `radial-gradient(760px 620px at 26% 18%, rgba(70, 96, 160, 0.35), transparent 70%)`,
+        }}
+      />
+
+      <Audio src={staticFile('music/drill.mp3')} />
+
+      <Hud
+        frame={frame}
+        speed={pill.label}
+        faster={pill.faster}
+        rpm={rpm}
+        level={eqLevel(rpm)}
+        glitch={beat.glitch ?? 0}
+        handle={HANDLE}
+      />
+
+      <Banner title={beat.title} sub={beat.sub} badge={beat.badge} show={show} />
+
+      {frame >= END_CARD_FROM ? <EndCard frame={frame} /> : null}
+
+      {flashing ? <AbsoluteFill style={{background: PAL.white}} /> : null}
+    </AbsoluteFill>
+  );
+};
+
+/** Re-exported so Root stays a one-line import. */
+export const DRILL_DURATION = DURATION_IN_FRAMES;

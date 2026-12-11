@@ -1,0 +1,149 @@
+import {type Part, P, R} from '../template/theme';
+
+/**
+ * Single source of truth for Episode 3. Every visible string, every RPM value
+ * and every cut frame comes from here; scenes read it, they don't invent it.
+ *
+ * Frame grid: 30 fps, 840 frames. Beats land on the 2 s samples in
+ * ref/WORDS_AND_TIMELINE.md, chapters on the 4 s grid.
+ */
+
+export const FPS = 30;
+export const DURATION_IN_FRAMES = 840;
+
+/** The red pill that fires when the counter speeds up. */
+export const FLASH_TEXT = 'x2 FASTER!';
+/** ~0.5 s, matching the 2 fps samples (f011/f013 both catch it). */
+export const PILL_FLASH_FRAMES = 15;
+
+/**
+ * Readout keys, in frames, measured from the reference frames plus the table.
+ * The counter step-holds between keys (it jumps, it does not sweep), so every
+ * value on screen is a true 15,360 / slow-factor.
+ */
+const RPM_KEYS: ReadonlyArray<readonly [number, number]> = [
+  [0, 15360], // REAL SPEED
+  [15, 7680], // 2x SLOWER
+  [30, 3840], // 4x SLOWER
+  [45, 1920], // 8x SLOWER
+  [60, 960], // 16x SLOWER
+  [120, 15], // 1024x SLOW
+  [150, 30], // flash at t=5.0 (f011)
+  [180, 60], // 256x SLOW (f014)
+  [240, 120], // 128x SLOW
+  [300, 240], // 64x SLOWER (f021)
+  [360, 480], // 32x SLOWER (f025)
+  [420, 480], // hold
+  [480, 960], // 16x SLOWER
+  [540, 1920], // 8x SLOWER
+  [600, 3840], // 4x SLOWER
+  [660, 3840], // hold (TOO TIGHT?)
+  [720, 7680], // 2x SLOWER (x-ray)
+  [780, 15360], // REAL SPEED / 256 TURNS A SECOND
+];
+
+/** Displayed RPM for a frame. Step-holds until the next key. */
+export const rpmAt = (frame: number): number => {
+  let rpm = RPM_KEYS[0][1];
+  for (const [at, value] of RPM_KEYS) {
+    if (frame < at) {
+      break;
+    }
+    rpm = value;
+  }
+  return rpm;
+};
+
+/** 15,360 / displayed RPM. Always a whole power of two here. */
+export const slowFactor = (rpm: number): number => Math.round(15360 / rpm);
+
+/** The slow label under the flash: `1024x SLOW`, `64x SLOWER`, `REAL SPEED`. */
+export const pillLabel = (rpm: number): string => {
+  const f = slowFactor(rpm);
+  if (f <= 1) {
+    return 'REAL SPEED';
+  }
+  return `${f}x ${f >= 128 ? 'SLOW' : 'SLOWER'}`;
+};
+
+export type Beat = {
+  /** First frame of the beat. */
+  from: number;
+  title: Part[] | null;
+  sub: Part[] | null;
+  badge?: number;
+  /**
+   * Absolute frame where the red `x2 FASTER!` pill starts. The pill runs for
+   * `PILL_FLASH_FRAMES`, with the new RPM already on the LCD, then the beat's
+   * slow label takes over. `null` = slow label only.
+   */
+  pillFlashAt: number | null;
+  /** 0..1 LCD scramble (TOO FAST TO SEE). */
+  glitch?: number;
+};
+
+/**
+ * Banner beats. Text and badges are the table in WORDS_AND_TIMELINE.md.
+ * The flash frames are the ones visible in the 2 fps pack; on the later beats
+ * the counter speeds up on the beat itself.
+ */
+export const BEATS: Beat[] = [
+  {
+    from: 0,
+    title: [P('HOW DOES A '), R('DRILL'), P(' WORK?')],
+    sub: [P('15,360 RPM: FASTER THAN F1')],
+    pillFlashAt: null,
+  },
+  {from: 60, title: [P('TOO FAST TO SEE')], sub: null, pillFlashAt: null, glitch: 0.85},
+  {from: 120, title: [P('WHAT SPINS IT?')], sub: [P('COIL')], badge: 1, pillFlashAt: 150},
+  {from: 180, title: [P('WHAT SPINS IT?')], sub: [P('COILS PULL A MAGNET')], badge: 1, pillFlashAt: 180},
+  {from: 240, title: [P('WHY GEARS?')], sub: [P('SUN GEAR')], badge: 2, pillFlashAt: 240},
+  {from: 300, title: [P('WHY GEARS?')], sub: [P('16x STRONGER')], badge: 2, pillFlashAt: 300},
+  {from: 360, title: [P('WHY THE NUMBERS?')], sub: [P('BALLS')], badge: 3, pillFlashAt: 360},
+  {from: 420, title: [P('WHY THE NUMBERS?')], sub: [P('TIGHTER SPRING = MORE FORCE')], badge: 3, pillFlashAt: null},
+  {from: 480, title: [P('WHAT HOLDS THE BIT?')], sub: [P('JAWS, BIT')], badge: 4, pillFlashAt: 480},
+  {from: 540, title: [P('ALL TOGETHER')], sub: null, pillFlashAt: 540},
+  {from: 600, title: [P('WHAT POWERS IT?')], sub: [P('TRIGGER, BATTERY')], badge: 5, pillFlashAt: 600},
+  {from: 660, title: [P('TOO TIGHT?')], sub: null, pillFlashAt: null},
+  {from: 720, title: null, sub: null, pillFlashAt: 720, glitch: 0.35},
+  {from: 780, title: [P('256 TURNS A SECOND')], sub: null, pillFlashAt: null},
+  // End card takes over here; the sign is drawn by the scene, not a banner.
+  {from: 819, title: null, sub: null, pillFlashAt: null},
+];
+
+export const END_CARD_FROM = 819;
+/** Frame the end-card sign pops in (one frame before the card). */
+export const END_CARD_POP = 818;
+
+/** The beat that owns a frame. */
+export const beatAt = (frame: number): Beat => {
+  let current = BEATS[0];
+  for (const beat of BEATS) {
+    if (frame >= beat.from) {
+      current = beat;
+    } else {
+      break;
+    }
+  }
+  return current;
+};
+
+/** True while the red pill is up. */
+export const isPillFlash = (frame: number): boolean => {
+  const {pillFlashAt} = beatAt(frame);
+  return pillFlashAt !== null && frame >= pillFlashAt && frame < pillFlashAt + PILL_FLASH_FRAMES;
+};
+
+/** What the speed pill reads on this frame. */
+export const pillAt = (frame: number): {label: string; faster: boolean} => {
+  const faster = isPillFlash(frame);
+  return {label: faster ? FLASH_TEXT : pillLabel(rpmAt(frame)), faster};
+};
+
+/**
+ * Hard white cuts. Measured in the pack: 90, 115, 233, 353, then the end-card
+ * strobe. The middle cuts sit ~5 frames before a 4 s chapter boundary, so the
+ * unmeasured ones use the same pre-roll.
+ */
+export const FLASHES: readonly number[] = [90, 115, 233, 353, 475, 535, 595, 715, 775, END_CARD_POP];
+export const FLASH_FRAMES = 4;

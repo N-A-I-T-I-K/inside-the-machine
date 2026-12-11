@@ -1,14 +1,44 @@
-# AGENTS.md
+# AGENTS.md — Inside The Machine (read this first, every new chat)
 
-Read these two, in this order, before touching anything:
+## Roles
+- GLM 5.3: analyses reference videos/frames/audio, writes reports (.md). Does not edit code.
+- Claude: reviews reports, writes short prompts. Does not see the repo.
+- DeepSeek (OpenCode): edits code. Executes ONE task at a time.
+- Owner: user. Renders only on GitHub Actions (PC is weak, Studio preview only).
 
-1. [BRIEF.md](./BRIEF.md) — what this project is, the rules, the current code,
-   the current numbers, and what is still open. This is the authoritative
-   description. `PACK.md` is generated from it.
-2. [JOURNAL.md](./JOURNAL.md) — what each round changed and why, newest last.
+## Reply rules (all models)
+- Short. Files changed + what to check. No long explanations.
+- Give full replacement files, path on first line.
+- Never touch Episode 1 ("Machine", src/) or Episode 2 ("Engine", src/episode2/).
+- After every task: update the PROGRESS LOG below, run lint, stop and wait.
 
-[STATUS.md](./STATUS.md) is a short snapshot if you only need "where are we".
+## Project
+YouTube Shorts series "Inside The Machine": pixel-art isometric cutaways, Remotion, 720x1280, 30 fps, music/SFX only, no voice.
+- Ep1 CPU (id Machine) DONE. Ep2 piston engine (id Engine) DONE and uploaded.
+- Camera applied in JS (camMap), never SVG viewBox. On-screen numbers must be true.
+- render.yml has a composition input (Machine / Engine / Drill).
 
-`CLAUDE.md` is a stub that points here. There is one brief, on purpose, so the
-numbers cannot drift between files. If you find a document contradicting
-`BRIEF.md`, `BRIEF.md` wins and the other file is the bug.
+## Episode 3 = "Drill" (exact recreation of a reference video, creator's permission given)
+- Composition id "Drill", src/episode3/, 840 frames (28 s).
+- Reusable parts in src/template/ (theme.ts, Hud.tsx, Banner.tsx, Callout.tsx, SevenSeg.tsx). Drill-only code in src/episode3/. Everything driven by src/episode3/chapters.ts.
+- Reference pack in ref/: reference.mp4, reference_audio.mp3 (use as is, 120 BPM), frames/f001..f056.jpg (2 fps), WORDS_AND_TIMELINE.md (TRUST FIRST), REFERENCE_VIDEO_ANALYSIS.md (style spec; its ladder table has errors, use WORDS_AND_TIMELINE.md).
+- Rules for Ep3 only (override old rules): SNAP 1, baked glow allowed, 3 fonts (slab-serif banner via @remotion/google-fonts, Silkscreen small caps, 7-segment LCD drawn in code), ALL CAPS, light from upper-left, cel shading, displayed RPM x slow factor = 15,360, white flash hard cut every 4.00 s.
+- Palette: bg #081028, cream #F2ECD9, gold #F8C018/#D89008, red #C43A2E, steel #383858/#98A0C0, copper #D08840, LCD mint #7BE0A8.
+- Scenes (one per task, in order): 1 opening+title+TOO FAST TO SEE (0-4s) | 2 motor (4-8) | 3 gears (8-12) | 4 torque numbers (12-17.5) | 5 bit jaws + ALL TOGETHER (17.5-19.5) | 6 battery + X-ray (19.5-25) | 7 finale strobe (25-27.3) | 8 end card (27.3-28).
+- Check: render on CI, run tools/compare.sh render.mp4 (per-second SSIM vs reference), target 0.9+. Owner reports low seconds; fix only those.
+
+## Workflow
+Owner -> GLM (analysis) -> Claude (review + prompt) -> DeepSeek (edit) -> CI render -> compare.sh -> repeat.
+New chat per task. First message: "read AGENTS.md and continue with <next step>".
+
+## Source of truth
+`BRIEF.md` is the authoritative description of the code, the numbers and the
+open items (`PACK.md` is generated from it). `JOURNAL.md` records what each
+round changed and why. `STATUS.md` is the short snapshot. If any document here
+contradicts `BRIEF.md`, `BRIEF.md` wins and the other file is the bug.
+
+## PROGRESS LOG (append newest at the bottom; keep each entry 1-3 lines)
+- [done] Ep1 CPU, Ep2 Engine finished and uploaded.
+- [done] Reference video analysed (GLM), reviewed (Claude), pack built (ref/).
+- [done] Skeleton: src/template/*, src/episode3/chapters.ts, Drill.tsx (HUD + banners + flashes + audio, no art), Root.tsx + render.yml option, ref/ pack, drill.mp3.
+- [next] Scene 1: opening + title + TOO FAST TO SEE (0-4 s).
