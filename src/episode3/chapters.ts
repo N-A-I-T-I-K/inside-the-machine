@@ -142,7 +142,8 @@ export const BEATS: Beat[] = [
   // BALLS is a leader-line callout too (f026), not a sub-banner.
   {from: 360, title: [P('WHY THE NUMBERS?')], sub: null, badge: 3, pillFlashAt: 360},
   {from: 420, title: [P('WHY THE NUMBERS?')], sub: [P('TIGHTER SPRING = MORE FORCE')], badge: 3, pillFlashAt: null},
-  {from: 480, title: [P('WHAT HOLDS THE BIT?')], sub: [P('JAWS, BIT')], badge: 4, pillFlashAt: 480},
+  // JAWS and BIT are leader-line callouts (f034/f035), not sub-banners.
+  {from: 480, title: [P('WHAT HOLDS THE BIT?')], sub: null, badge: 4, pillFlashAt: 480},
   {from: 540, title: [P('ALL TOGETHER')], sub: null, pillFlashAt: 540},
   {from: 600, title: [P('WHAT POWERS IT?')], sub: [P('TRIGGER, BATTERY')], badge: 5, pillFlashAt: 600},
   {from: 660, title: [P('TOO TIGHT?')], sub: null, pillFlashAt: null},
