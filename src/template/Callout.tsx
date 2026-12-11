@@ -37,6 +37,10 @@ export const Callout: React.FC<{
   } else if (x < tagX) {
     lineX = tagX;
     lineY = tagY + 18;
+  } else if (y < tagY) {
+    /* Anchor sits above the tag: leave by the top edge. */
+    lineX = x;
+    lineY = tagY;
   }
 
   return (

@@ -102,7 +102,8 @@ export const BEATS: Beat[] = [
   // COIL is a leader-line callout, not a sub-banner (f009/f010).
   {from: 120, title: [P('WHAT SPINS IT?')], sub: null, badge: 1, pillFlashAt: 150},
   {from: 180, title: [P('WHAT SPINS IT?')], sub: [P('COILS PULL A MAGNET')], badge: 1, pillFlashAt: 180},
-  {from: 240, title: [P('WHY GEARS?')], sub: [P('SUN GEAR')], badge: 2, pillFlashAt: 240},
+  // SUN GEAR / PLANETS / RING GEAR are leader-line callouts, not sub-banners.
+  {from: 240, title: [P('WHY GEARS?')], sub: null, badge: 2, pillFlashAt: 240},
   {from: 300, title: [P('WHY GEARS?')], sub: [P('16x STRONGER')], badge: 2, pillFlashAt: 300},
   {from: 360, title: [P('WHY THE NUMBERS?')], sub: [P('BALLS')], badge: 3, pillFlashAt: 360},
   {from: 420, title: [P('WHY THE NUMBERS?')], sub: [P('TIGHTER SPRING = MORE FORCE')], badge: 3, pillFlashAt: null},
