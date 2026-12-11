@@ -18,6 +18,7 @@ import {MotorCutaway, SCENE2_END} from './art/MotorCutaway';
 import {Scene3, SCENE3_END} from './art/Scene3';
 import {Scene4, SCENE4_END} from './art/Scene4';
 import {Scene5, SCENE5_END} from './art/Scene5';
+import {Scene6, SCENE6_END} from './art/Scene6';
 
 /**
  * Episode 3 skeleton: audio, navy backdrop, persistent HUD, chapter banners and
@@ -83,6 +84,7 @@ export const Drill: React.FC = () => {
       {frame >= SCENE2_END && frame < SCENE3_END ? <Scene3 frame={frame} /> : null}
       {frame >= SCENE3_END && frame < SCENE4_END ? <Scene4 frame={frame} /> : null}
       {frame >= SCENE4_END && frame < SCENE5_END ? <Scene5 frame={frame} /> : null}
+      {frame >= SCENE5_END && frame < SCENE6_END ? <Scene6 frame={frame} /> : null}
 
       <Hud
         frame={frame}

@@ -41,7 +41,7 @@ const RPM_KEYS: ReadonlyArray<readonly [number, number]> = [
   [600, 3840], // 4x SLOWER
   [660, 3840], // hold (TOO TIGHT?)
   [720, 7680], // 2x SLOWER (x-ray)
-  [780, 15360], // REAL SPEED / 256 TURNS A SECOND
+  [750, 15360], // REAL SPEED (f051, the finale starts here)
 ];
 
 /** Displayed RPM for a frame. Step-holds until the next key. */
@@ -70,6 +70,9 @@ const FORCE_KEYS: ReadonlyArray<readonly [number, number]> = [
   [435, 4],
   [450, 6],
   [465, 3],
+  [675, 3], // loose clutch, first FORCE reading (f046/f047)
+  [690, 3], // hold through 23 s
+  [705, 4], // f048
 ];
 
 /**
@@ -145,9 +148,15 @@ export const BEATS: Beat[] = [
   // JAWS and BIT are leader-line callouts (f034/f035), not sub-banners.
   {from: 480, title: [P('WHAT HOLDS THE BIT?')], sub: null, badge: 4, pillFlashAt: 480},
   {from: 540, title: [P('ALL TOGETHER')], sub: null, pillFlashAt: 540},
-  {from: 600, title: [P('WHAT POWERS IT?')], sub: [P('TRIGGER, BATTERY')], badge: 5, pillFlashAt: 600},
+  // TRIGGER, BATTERY and CHIP are leader-line callouts (f042-f044), no sub.
+  {from: 600, title: [P('WHAT POWERS IT?')], sub: null, badge: 5, pillFlashAt: 600},
   {from: 660, title: [P('TOO TIGHT?')], sub: null, pillFlashAt: null},
-  {from: 720, title: null, sub: null, pillFlashAt: 720, glitch: 0.35, glitchFrom: 720},
+  // IT SLIPS lands at 23.5 s (f048), not on the 22 s punch-in.
+  {from: 705, title: [P('TOO TIGHT?')], sub: [P('IT SLIPS')], pillFlashAt: null},
+  // The x-ray cut lands under the same banner (f049); it drops at 24.5 s (f050).
+  {from: 720, title: [P('TOO TIGHT?')], sub: [P('IT SLIPS')], pillFlashAt: 720},
+  {from: 735, title: null, sub: null, pillFlashAt: null},
+  {from: 750, title: null, sub: null, pillFlashAt: 750},
   {from: 780, title: [P('256 TURNS A SECOND')], sub: null, pillFlashAt: null},
   // End card takes over here; the sign is drawn by the scene, not a banner.
   {from: 819, title: null, sub: null, pillFlashAt: null},

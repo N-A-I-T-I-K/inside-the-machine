@@ -11,10 +11,11 @@ import {CHUCK_C, DrillFull} from './DrillFull';
  * (f034) for the JAWS callout, the bit is drawn out at 17 s (f035) for the BIT
  * callout, hard cut to ALL TOGETHER at 18 s (f037, parts still apart), then the
  * front of the drivetrain slides home through 18.5-19 s (f038/f039) with a short
- * overshoot. Scene 6 takes the x-ray at 19.5, so this one ends at 585.
+ * overshoot. The assembled drill holds until the 20 s chapter (f040), so this
+ * scene ends at 600 and Scene 6 opens on the cutaway.
  */
 
-export const SCENE5_END = 585;
+export const SCENE5_END = 600;
 
 type Cam = {z: number; tx: number; ty: number};
 
