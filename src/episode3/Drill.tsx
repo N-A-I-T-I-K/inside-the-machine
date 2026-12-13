@@ -1,11 +1,12 @@
 import React from 'react';
-import {AbsoluteFill, Audio, interpolate, staticFile, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Audio, staticFile, useCurrentFrame} from 'remotion';
 import {Hud} from '../template/Hud';
 import {Banner} from '../template/Banner';
-import {HARD_SHADOW, PAL, FONT_BANNER, FONT_SMALL} from '../template/theme';
+import {PAL} from '../template/theme';
 import {
   DURATION_IN_FRAMES,
   END_CARD_FROM,
+  END_CARD_POP,
   FLASHES,
   FLASH_FRAMES,
   HOT_FLASHES,
@@ -22,6 +23,7 @@ import {Scene4, SCENE4_END} from './art/Scene4';
 import {Scene5, SCENE5_END} from './art/Scene5';
 import {Scene6, SCENE6_END} from './art/Scene6';
 import {Scene7, SCENE7_END} from './art/Scene7';
+import {Scene8} from './art/Scene8';
 
 /**
  * Episode 3 skeleton: audio, navy backdrop, persistent HUD, chapter banners and
@@ -34,36 +36,6 @@ const HANDLE = '@ENGINEEREDWITHIN1';
 /** Equaliser fill. It never empties: the reference keeps ~10 bars lit at 15 rpm. */
 const eqLevel = (rpm: number): number => Math.min(1, 0.7 + 0.3 * Math.pow(rpm / 15360, 0.22));
 
-const EndCard: React.FC<{frame: number}> = ({frame}) => {
-  const pop = interpolate(frame - END_CARD_FROM, [0, 4], [0.92, 1], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
-  return (
-    <AbsoluteFill style={{alignItems: 'center', justifyContent: 'center'}}>
-      <div style={{transform: `scale(${pop})`, background: PAL.ink, padding: 4, boxShadow: HARD_SHADOW}}>
-        <div
-          style={{
-            background: PAL.cream,
-            border: `4px solid ${PAL.gold}`,
-            padding: '30px 36px',
-            textAlign: 'center',
-          }}
-        >
-          <div style={{fontFamily: FONT_BANNER, fontSize: 56, lineHeight: 1, color: PAL.red}}>FOLLOW</div>
-          <div style={{fontFamily: FONT_BANNER, fontSize: 40, lineHeight: 1.1, color: PAL.ink, marginTop: 10}}>
-            FOR MORE
-          </div>
-          <div style={{fontFamily: FONT_BANNER, fontSize: 32, lineHeight: 1.2, color: PAL.ink}}>
-            CONTENT LIKE THIS
-          </div>
-          <div style={{fontFamily: FONT_SMALL, fontSize: 17, color: PAL.ink, marginTop: 20}}>{HANDLE}</div>
-        </div>
-      </div>
-    </AbsoluteFill>
-  );
-};
-
 export const Drill: React.FC = () => {
   const frame = useCurrentFrame();
   const beat = beatAt(frame);
@@ -71,7 +43,8 @@ export const Drill: React.FC = () => {
   const rpm = rpmAt(frame);
   const flashing =
     FLASHES.some((at) => frame >= at && frame < at + FLASH_FRAMES) ||
-    HOT_FLASHES.some((at) => frame >= at && frame < at + HOT_FLASH_FRAMES);
+    HOT_FLASHES.some((at) => frame >= at && frame < at + HOT_FLASH_FRAMES) ||
+    frame === END_CARD_POP;
 
   return (
     <AbsoluteFill style={{background: PAL.navy, overflow: 'hidden'}}>
@@ -91,6 +64,7 @@ export const Drill: React.FC = () => {
       {frame >= SCENE4_END && frame < SCENE5_END ? <Scene5 frame={frame} /> : null}
       {frame >= SCENE5_END && frame < SCENE6_END ? <Scene6 frame={frame} /> : null}
       {frame >= SCENE6_END && frame < SCENE7_END ? <Scene7 frame={frame} /> : null}
+      {frame >= END_CARD_FROM ? <Scene8 frame={frame} /> : null}
 
       <Hud
         frame={frame}
@@ -108,8 +82,6 @@ export const Drill: React.FC = () => {
         badge={beat.badge}
         spinZero={frame >= 762 && frame < SCENE7_END}
       />
-
-      {frame >= END_CARD_FROM ? <EndCard frame={frame} /> : null}
 
       {flashing ? <AbsoluteFill style={{background: PAL.white}} /> : null}
     </AbsoluteFill>

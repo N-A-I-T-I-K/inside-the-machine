@@ -437,7 +437,29 @@ const FinaleDrill: React.FC<{frame: number}> = ({frame}) => {
   );
 };
 
-export const FinaleWide: React.FC<{frame: number}> = ({frame}) => (
+/** The sign's mounting bolt, turning as it is driven into the girder. */
+const SeatedBolt: React.FC<{spin: number; glowId: string}> = ({spin, glowId}) => (
+  <g>
+    <ellipse cx={330} cy={415} rx={42} ry={34} fill={PAL.steelDark} stroke={PAL.ink} strokeWidth={3} />
+    <ellipse cx={326} cy={411} rx={35} ry={27} fill={PAL.steel} />
+    <ellipse cx={322} cy={407} rx={26} ry={19} fill={PAL.steelBright} />
+    <g transform={`rotate(${spin} 330 415)`}>
+      <rect x={304} y={412} width={52} height={7} fill={PAL.steelDark} />
+      <rect x={327} y={389} width={7} height={52} fill={PAL.steelDark} />
+    </g>
+    <ellipse cx={330} cy={415} rx={5} ry={5} fill={PAL.ink} />
+    <SvgGlow id={glowId} x={330} y={415} r={150} opacity={0.75} />
+  </g>
+);
+
+export const FinaleWide: React.FC<{frame: number; bolt?: number; shake?: boolean}> = ({
+  frame,
+  bolt = 0,
+  shake = false,
+}) => {
+  const jx = shake ? (hash(frame, 71) % 3) - 1 : 0;
+  const jy = shake ? (hash(frame, 72) % 3) - 1 : 0;
+  return (
   <g>
     <rect x={0} y={0} width={720} height={1280} fill={PAL.brownDeep} />
     <ellipse cx={620} cy={520} rx={520} ry={420} fill="none" stroke={PAL.brown} strokeWidth={36} opacity={0.35} />
@@ -448,16 +470,16 @@ export const FinaleWide: React.FC<{frame: number}> = ({frame}) => (
 
     <WideGirder />
     {/* Sign column: the full plate plus the top of the next one. */}
-    <Billboard x={SIGN_X} y={SIGN_Y} w={SIGN_W} h={SIGN_H} full />
-    <Billboard x={SIGN_X} y={SIGN_Y + SIGN_H + 40} w={SIGN_W} h={SIGN_H} full={false} />
+    <g transform={`translate(${jx} ${jy})`}>
+      <Billboard x={SIGN_X} y={SIGN_Y} w={SIGN_W} h={SIGN_H} full />
+      <Billboard x={SIGN_X} y={SIGN_Y + SIGN_H + 40} w={SIGN_W} h={SIGN_H} full={false} />
+    </g>
 
     <FinaleDrill frame={frame} />
 
-    {/* Screw seated in the plate, still warm. */}
-    <ellipse cx={330} cy={415} rx={40} ry={32} fill={PAL.steelDark} stroke={PAL.ink} strokeWidth={3} />
-    <ellipse cx={324} cy={409} rx={30} ry={24} fill={PAL.steelBright} />
-    <SvgGlow id="s7-wide" x={330} y={415} r={140} opacity={0.7} />
+    <SeatedBolt spin={bolt} glowId="s7-wide" />
     <SparkField frame={frame} x={340} y={430} count={14} spread={240} />
     <ArcSparks frame={frame} x={334} y={415} count={4} />
   </g>
-);
+  );
+};

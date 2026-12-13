@@ -159,8 +159,13 @@ export const BEATS: Beat[] = [
   {from: 750, title: null, sub: null, pillFlashAt: 750},
   // The banner lands with the 762 flash on the bit close-up (f052, 25.5 s).
   {from: 762, title: [P('256 TURNS A SECOND')], sub: null, pillFlashAt: null},
-  // End card takes over here; the sign is drawn by the scene, not a banner.
-  {from: 819, title: null, sub: null, pillFlashAt: null},
+  // End card: the sign is drawn by Scene 8; f056 loops the opening question.
+  {
+    from: 819,
+    title: [P('HOW DOES A '), R('DRILL'), P(' WORK?')],
+    sub: [P('15,360 RPM: FASTER THAN F1')],
+    pillFlashAt: null,
+  },
 ];
 
 export const END_CARD_FROM = 819;
@@ -206,7 +211,7 @@ export const pillAt = (frame: number): {label: string; faster: boolean} => {
  * strobe. The middle cuts sit ~5 frames before a 4 s chapter boundary, so the
  * unmeasured ones use the same pre-roll.
  */
-export const FLASHES: readonly number[] = [90, 115, 233, 353, 475, 535, 595, 715, END_CARD_POP];
+export const FLASHES: readonly number[] = [90, 115, 233, 353, 475, 535, 595, 715];
 export const FLASH_FRAMES = 4;
 
 /**
