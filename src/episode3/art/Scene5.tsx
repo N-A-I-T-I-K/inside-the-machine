@@ -2,7 +2,7 @@ import React from 'react';
 import {W, H, PAL} from '../../template/theme';
 import {Callout} from '../../template/Callout';
 import {Chuck, ChuckDefs, BIT_ANCHOR, JAWS_ANCHOR} from './Chuck';
-import {CHUCK_C, DrillFull} from './DrillFull';
+import {DrillModel, drillAnchor, drillCamAt} from './model/DrillModel';
 
 /**
  * Scene 5 (frames 480-584): the chuck, then the whole drill back together.
@@ -16,6 +16,14 @@ import {CHUCK_C, DrillFull} from './DrillFull';
  */
 
 export const SCENE5_END = 600;
+
+/**
+ * The shared model seated in this shot's local space: the bit tip lands on
+ * (668, 502) like the old drawing, and `zoom` scales the model's 503 x 609
+ * reference size up to the 654 x 738 the ALL TOGETHER shot framed it at.
+ */
+const DRILL_TIP = {x: 668, y: 502};
+const DRILL_ZOOM = 1.2;
 
 type Cam = {z: number; tx: number; ty: number};
 
@@ -109,7 +117,10 @@ export const Scene5: React.FC<{frame: number}> = ({frame}) => {
 
   const jaw = toScreen(JAWS_ANCHOR);
   const bit = toScreen(BIT_ANCHOR);
-  const chuck = toScreen(CHUCK_C);
+
+  const spread = drillSpread(frame);
+  const dcam = drillCamAt(frame, DRILL_TIP, {zoom: DRILL_ZOOM});
+  const chuck = toScreen(drillAnchor('chuck', dcam, spread));
 
   const glow = isDrill ? Math.min(1, Math.max(0, (frame - 546) / 16)) : 0;
   const pulse = 0.78 + 0.22 * Math.sin((frame - 540) * 0.22);
@@ -123,7 +134,7 @@ export const Scene5: React.FC<{frame: number}> = ({frame}) => {
           <circle cx={chuck.x} cy={chuck.y} r={190 * cam.z} fill="url(#orb5-core)" opacity={glow * pulse * 0.85} />
         ) : null}
         <g transform={`translate(${cam.tx} ${cam.ty}) scale(${cam.z})`}>
-          {isDrill ? <DrillFull spread={drillSpread(frame)} /> : <Chuck spread={chuckSpread(frame)} />}
+          {isDrill ? <DrillModel frame={frame} cam={dcam} spread={spread} /> : <Chuck spread={chuckSpread(frame)} />}
         </g>
         {isDrill && glow > 0 ? (
           <circle cx={chuck.x} cy={chuck.y} r={26 * cam.z} fill="#FFFFFF" opacity={glow * 0.85} />

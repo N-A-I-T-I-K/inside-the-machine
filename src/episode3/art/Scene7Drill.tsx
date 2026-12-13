@@ -2,6 +2,7 @@ import React from 'react';
 import {FONT_BANNER, FONT_SMALL, PAL} from '../../template/theme';
 import {ArcSparks, Rivet, SparkField, SvgGlow, hash} from './primitives';
 import {DrillCutaway} from './Scene6Drill';
+import {DrillModel, drillCamAt} from './model/DrillModel';
 
 /**
  * Scene 7 art: the blazing finale (f051-f055).
@@ -396,46 +397,12 @@ const WideGirder: React.FC = () => (
   </g>
 );
 
-/** Compact side-profile drill, f054: head, collar, coils, cone, bit, 18V. */
-const FinaleDrill: React.FC<{frame: number}> = ({frame}) => {
-  const jitter = ((hash(frame, 13) >>> 4) % 3) - 1;
-  return (
-    <g transform={`translate(0 ${jitter})`}>
-      <rect x={-168} y={300} width={304} height={242} rx={52} fill={PAL.gold} stroke={PAL.ink} strokeWidth={4} />
-      <rect x={-160} y={310} width={288} height={30} rx={14} fill={PAL.goldHi} opacity={0.85} />
-      <rect x={-160} y={504} width={288} height={30} rx={12} fill={PAL.goldDeep} opacity={0.55} />
-      <rect x={44} y={350} width={78} height={48} rx={4} fill="#141C3A" stroke={PAL.cream} strokeWidth={2} />
-      <text x={51} y={368} fontFamily={FONT_SMALL} fontWeight={700} fontSize={10} fill={PAL.goldHi}>
-        ENGINEERED
-      </text>
-      <text x={51} y={382} fontFamily={FONT_SMALL} fontWeight={700} fontSize={10} fill={PAL.goldHi}>
-        WITHIN 1
-      </text>
-      <rect x={126} y={330} width={78} height={182} fill={PAL.navyEdge} stroke={PAL.ink} strokeWidth={3} />
-      {[134, 146, 158, 170, 182, 194].map((x) => (
-        <rect key={x} x={x} y={336} width={5} height={170} fill={PAL.steel} opacity={0.5} />
-      ))}
-      {[206, 220].map((x) => (
-        <ellipse key={x} cx={x} cy={415} rx={14} ry={90} fill="none" stroke={PAL.steel} strokeWidth={13} />
-      ))}
-      <ellipse cx={234} cy={415} rx={14} ry={86} fill="none" stroke={PAL.copper} strokeWidth={14} />
-      <polygon points="242,356 294,382 294,448 242,474" fill={PAL.steel} stroke={PAL.ink} strokeWidth={3} />
-      <polygon points="242,356 294,382 294,398 248,372" fill={PAL.steelBright} />
-      <polygon points="292,405 318,398 318,412 292,425" fill={PAL.steelBright} stroke={PAL.ink} strokeWidth={2} />
-      <polygon points="-20,536 70,536 84,802 0,802" fill={PAL.navyEdge} stroke={PAL.ink} strokeWidth={4} />
-      <polygon points="-20,536 0,536 10,802 0,802" fill={PAL.gold} />
-      <rect x={2} y={590} width={30} height={68} rx={6} fill={PAL.red} stroke={PAL.ink} strokeWidth={3} />
-      <rect x={8} y={596} width={9} height={54} fill={PAL.redHi} />
-      <rect x={-38} y={780} width={176} height={34} rx={8} fill={PAL.gold} stroke={PAL.ink} strokeWidth={3} />
-      <rect x={-44} y={812} width={190} height={94} rx={10} fill={PAL.navyEdge} stroke={PAL.ink} strokeWidth={4} />
-      <rect x={-22} y={834} width={148} height={50} rx={4} fill={PAL.gold} stroke={PAL.ink} strokeWidth={3} />
-      <text x={52} y={874} textAnchor="middle" fontFamily={FONT_SMALL} fontWeight={700} fontSize={38} fill={PAL.ink}>
-        18V
-      </text>
-      <rect x={124} y={790} width={30} height={26} rx={5} fill={PAL.red} stroke={PAL.ink} strokeWidth={2} />
-    </g>
-  );
-};
+/**
+ * The shared model in this shot's local space: tip on the sign's bolt at
+ * (330, 415), scaled to the 486 x 606 the old side profile measured on f054.
+ */
+const FINALE_TIP = {x: 330, y: 415};
+const FINALE_ZOOM = 0.96;
 
 /** The sign's mounting bolt, turning as it is driven into the girder. */
 const SeatedBolt: React.FC<{spin: number; glowId: string}> = ({spin, glowId}) => (
@@ -475,7 +442,7 @@ export const FinaleWide: React.FC<{frame: number; bolt?: number; shake?: boolean
       <Billboard x={SIGN_X} y={SIGN_Y + SIGN_H + 40} w={SIGN_W} h={SIGN_H} full={false} />
     </g>
 
-    <FinaleDrill frame={frame} />
+    <DrillModel frame={frame} cam={drillCamAt(frame, FINALE_TIP, {zoom: FINALE_ZOOM})} />
 
     <SeatedBolt spin={bolt} glowId="s7-wide" />
     <SparkField frame={frame} x={340} y={430} count={14} spread={240} />

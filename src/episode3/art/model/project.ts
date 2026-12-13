@@ -95,7 +95,12 @@ export type Face = {
   depth: number;
   /** Cel tone index, 0 = lit, `tones - 1` = deepest shade. */
   tone: number;
+  /** Average depth scale of the face, for outline weight. */
+  s: number;
 };
+
+const depthOf = (ps: ReadonlyArray<P2>): number => ps.reduce((a, p) => a + p.z, 0) / ps.length;
+const scaleOf = (ps: ReadonlyArray<P2>): number => ps.reduce((a, p) => a + p.s, 0) / ps.length;
 
 /**
  * Quantise a lambert term into `tones` steps. Flat cel bands, no gradient:
@@ -176,8 +181,9 @@ export const boxFaces = (
     out.push({
       key: q.key,
       points: proj.map((p) => `${p.x},${p.y}`).join(' '),
-      depth: proj[0].z,
+      depth: depthOf(proj),
       tone: celTone(q.normal, tones),
+      s: scaleOf(proj),
     });
   }
   return out.sort((a, b) => a.depth - b.depth);
@@ -252,8 +258,9 @@ export const prismFaces = (
     out.push({
       key: `side${i}`,
       points: proj.map((p) => `${p.x},${p.y}`).join(' '),
-      depth: proj[0].z,
+      depth: depthOf(proj),
       tone: celTone(n, tones),
+      s: scaleOf(proj),
     });
   }
 
@@ -270,8 +277,9 @@ export const prismFaces = (
     out.push({
       key: 'cap',
       points: proj.map((p) => `${p.x},${p.y}`).join(' '),
-      depth: proj[0].z,
+      depth: depthOf(proj),
       tone: celTone(capN, tones),
+      s: scaleOf(proj),
     });
     break;
   }
@@ -282,3 +290,214 @@ export const prismFaces = (
 /** Outline weight for a projected edge: near edges read heavier, never thin. */
 export const outlineWidth = (p: P2, base = 3): number =>
   Math.max(1, Math.round(base * Math.min(1.8, Math.max(0.5, p.s))));
+
+/* ------------------------------------------------------------------ */
+/* World-space transforms                                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Rotate a point about a pivot. Angles are radians, right-handed: +z spins in
+ * the x-y plane, +y tips the x-z plane, +x rolls the y-z plane.
+ */
+export const rotZ = (p: Vec3, pivot: Vec3, a: number): Vec3 => {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const dx = p.x - pivot.x;
+  const dy = p.y - pivot.y;
+  return {x: pivot.x + dx * c - dy * s, y: pivot.y + dx * s + dy * c, z: p.z};
+};
+
+export const rotY = (p: Vec3, pivot: Vec3, a: number): Vec3 => {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const dx = p.x - pivot.x;
+  const dz = p.z - pivot.z;
+  return {x: pivot.x + dx * c + dz * s, y: p.y, z: pivot.z - dx * s + dz * c};
+};
+
+export const rotX = (p: Vec3, pivot: Vec3, a: number): Vec3 => {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const dy = p.y - pivot.y;
+  const dz = p.z - pivot.z;
+  return {x: p.x, y: pivot.y + dy * c - dz * s, z: pivot.z + dy * s + dz * c};
+};
+
+/* ------------------------------------------------------------------ */
+/* 2D profiles and extrusion                                          */
+/* ------------------------------------------------------------------ */
+
+export type Vec2 = {x: number; y: number};
+
+/** Rectangle centred on (cx, cy), counter-clockwise in the profile plane. */
+export const rectProfile = (w: number, h: number, cx = 0, cy = 0): Vec2[] => [
+  {x: cx - w / 2, y: cy - h / 2},
+  {x: cx + w / 2, y: cy - h / 2},
+  {x: cx + w / 2, y: cy + h / 2},
+  {x: cx - w / 2, y: cy + h / 2},
+];
+
+/** Regular n-gon, first vertex on +u. */
+export const circleProfile = (r: number, segments: number, cx = 0, cy = 0): Vec2[] =>
+  Array.from({length: segments}, (_, i) => {
+    const a = (i / segments) * Math.PI * 2;
+    return {x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r};
+  });
+
+/** Flat-topped hexagon (a bolt head), first vertex on +u. */
+export const hexProfile = (r: number, cx = 0, cy = 0): Vec2[] =>
+  Array.from({length: 6}, (_, i) => {
+    const a = (i / 6) * Math.PI * 2;
+    return {x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r};
+  });
+
+/** Outward axis and the two profile basis vectors for an extrusion axis. */
+const axisBasis = (axis: 'x' | 'y' | 'z'): {u: Vec3; v: Vec3; w: Vec3} => {
+  if (axis === 'x') {
+    // u x v = y x z = +x
+    return {u: {x: 0, y: 1, z: 0}, v: {x: 0, y: 0, z: 1}, w: {x: 1, y: 0, z: 0}};
+  }
+  if (axis === 'y') {
+    // u x v = z x x = +y
+    return {u: {x: 0, y: 0, z: 1}, v: {x: 1, y: 0, z: 0}, w: {x: 0, y: 1, z: 0}};
+  }
+  // u x v = x x y = +z
+  return {u: {x: 1, y: 0, z: 0}, v: {x: 0, y: 1, z: 0}, w: {x: 0, y: 0, z: 1}};
+};
+
+/**
+ * Extrude a closed 2D profile along an axis (`from` -> `to`, in world units on
+ * that axis), culled and shaded like the boxes.
+ *
+ * The profile is auto-oriented, so a scene can list outline points in either
+ * winding order and still get outward normals. Convex profiles only — the
+ * sides are drawn as one quad per edge, which is exactly the flat-shaded look
+ * of the cel reference.
+ */
+export const extrude = (
+  profile: ReadonlyArray<Vec2>,
+  axis: 'x' | 'y' | 'z',
+  from: number,
+  to: number,
+  cam: Cam3,
+  tones = 4,
+): Face[] => {
+  // Signed area fixes the winding: positive = counter-clockwise.
+  let area = 0;
+  for (let i = 0; i < profile.length; i++) {
+    const a = profile[i];
+    const b = profile[(i + 1) % profile.length];
+    area += a.x * b.y - b.x * a.y;
+  }
+  const prof = area < 0 ? [...profile].reverse() : profile;
+
+  const {u, v, w} = axisBasis(axis);
+  const t0 = Math.min(from, to);
+  const t1 = Math.max(from, to);
+  const at = (p: Vec2, t: number): Vec3 => ({
+    x: u.x * p.x + v.x * p.y + w.x * t,
+    y: u.y * p.x + v.y * p.y + w.y * t,
+    z: u.z * p.x + v.z * p.y + w.z * t,
+  });
+
+  const visible = (n: Vec3, mid: Vec3): boolean => {
+    const nc = rotateNormal(n, cam);
+    const midCam = rotateNormal(mid, cam);
+    return dot(nc, {x: -midCam.x, y: -midCam.y, z: cam.dist - midCam.z}) > 0;
+  };
+
+  const out: Face[] = [];
+
+  for (let i = 0; i < prof.length; i++) {
+    const a = prof[i];
+    const b = prof[(i + 1) % prof.length];
+    const wa = at(a, t0);
+    const wb = at(b, t0);
+    const edge = sub(wb, wa);
+    if (Math.abs(edge.x) + Math.abs(edge.y) + Math.abs(edge.z) < 1e-6) {
+      continue;
+    }
+    const n = norm(cross(edge, w));
+    const quad = [wa, wb, at(b, t1), at(a, t1)];
+    const mid: Vec3 = {
+      x: (quad[0].x + quad[2].x) / 2,
+      y: (quad[0].y + quad[2].y) / 2,
+      z: (quad[0].z + quad[2].z) / 2,
+    };
+    if (!visible(n, mid)) {
+      continue;
+    }
+    const proj = quad.map((p) => project(p, cam));
+    out.push({
+      key: `side${i}`,
+      points: proj.map((p) => `${p.x},${p.y}`).join(' '),
+      depth: depthOf(proj),
+      tone: celTone(n, tones),
+      s: scaleOf(proj),
+    });
+  }
+
+  for (const [t, sign] of [
+    [t1, 1],
+    [t0, -1],
+  ] as const) {
+    const n: Vec3 = {x: w.x * sign, y: w.y * sign, z: w.z * sign};
+    const capMid: Vec3 = {x: w.x * t, y: w.y * t, z: w.z * t};
+    if (!visible(n, capMid)) {
+      continue;
+    }
+    const proj = prof.map((p) => project(at(p, t), cam));
+    out.push({
+      key: sign > 0 ? 'cap+' : 'cap-',
+      points: proj.map((p) => `${p.x},${p.y}`).join(' '),
+      depth: depthOf(proj),
+      tone: celTone(n, tones),
+      s: scaleOf(proj),
+    });
+  }
+
+  return out.sort((a, b) => a.depth - b.depth);
+};
+
+/**
+ * Screen-space placement for text painted on a world surface: the projected
+ * origin, the on-screen angle of the surface's +x axis and how many pixels one
+ * world unit covers. Snapping the font size through this keeps the lettering
+ * on the same pixel grid as the polygons.
+ */
+export const faceBasis = (
+  origin: Vec3,
+  cam: Cam3,
+): {x: number; y: number; s: number; angle: number; sx: number; sy: number} => {
+  const o = project(origin, cam);
+  const px = project({x: origin.x + 1, y: origin.y, z: origin.z}, cam);
+  const py = project({x: origin.x, y: origin.y + 1, z: origin.z}, cam);
+  return {
+    x: o.x,
+    y: o.y,
+    s: o.s,
+    angle: (Math.atan2(px.y - o.y, px.x - o.x) * 180) / Math.PI,
+    sx: Math.hypot(px.x - o.x, px.y - o.y),
+    sy: Math.hypot(py.x - o.x, py.y - o.y),
+  };
+};
+
+/** Pixel bounding box of a set of faces, for tests and fit checks. */
+export const boundsOf = (
+  faces: ReadonlyArray<Face>,
+): {minX: number; minY: number; maxX: number; maxY: number} => {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const f of faces) {
+    for (const pair of f.points.split(' ')) {
+      const [x, y] = pair.split(',').map(Number);
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  return {minX, minY, maxX, maxY};
+};
