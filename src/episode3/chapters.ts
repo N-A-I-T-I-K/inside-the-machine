@@ -157,7 +157,8 @@ export const BEATS: Beat[] = [
   {from: 720, title: [P('TOO TIGHT?')], sub: [P('IT SLIPS')], pillFlashAt: 720},
   {from: 735, title: null, sub: null, pillFlashAt: null},
   {from: 750, title: null, sub: null, pillFlashAt: 750},
-  {from: 780, title: [P('256 TURNS A SECOND')], sub: null, pillFlashAt: null},
+  // The banner lands with the 762 flash on the bit close-up (f052, 25.5 s).
+  {from: 762, title: [P('256 TURNS A SECOND')], sub: null, pillFlashAt: null},
   // End card takes over here; the sign is drawn by the scene, not a banner.
   {from: 819, title: null, sub: null, pillFlashAt: null},
 ];
@@ -205,5 +206,13 @@ export const pillAt = (frame: number): {label: string; faster: boolean} => {
  * strobe. The middle cuts sit ~5 frames before a 4 s chapter boundary, so the
  * unmeasured ones use the same pre-roll.
  */
-export const FLASHES: readonly number[] = [90, 115, 233, 353, 475, 535, 595, 715, 775, END_CARD_POP];
+export const FLASHES: readonly number[] = [90, 115, 233, 353, 475, 535, 595, 715, END_CARD_POP];
 export const FLASH_FRAMES = 4;
+
+/**
+ * Scene 7 cuts. The finale runs at real speed and the reference cuts tighter
+ * and shorter here: 1-2 frame hits at the scene entry (749), onto the bit
+ * (762) and back out to the sign (779).
+ */
+export const HOT_FLASHES: readonly number[] = [749, 762, 779];
+export const HOT_FLASH_FRAMES = 2;

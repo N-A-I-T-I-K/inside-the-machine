@@ -23,6 +23,49 @@ loadFont('normal', {weights: ['400'], subsets: ['latin']});
 
 const partsLength = (parts: Part[]): number => parts.reduce((n, p) => n + p.t.length, 0);
 
+/**
+ * Baked spin blur on the digit zero (Scene 7: `256 TURNS A SECOND`). Ghost
+ * copies hang off the glyph; no CSS filter, so the render stays deterministic.
+ */
+const ZeroSpin: React.FC<{color: string}> = ({color}) => (
+  <span style={{position: 'relative', display: 'inline-block'}}>
+    {[-6, -4, -2, 2, 4, 6].map((dx, i) => (
+      <span
+        key={dx}
+        aria-hidden
+        style={{
+          position: 'absolute',
+          left: dx,
+          top: 0,
+          color,
+          opacity: 0.1 + (2 - Math.abs(dx) / 3) * 0.11,
+        }}
+      >
+        0
+      </span>
+    ))}
+    <span style={{position: 'relative'}}>0</span>
+  </span>
+);
+
+/** Text run with every `0` optionally replaced by the spinning glyph. */
+const renderRun = (text: string, color: string, spinZero: boolean): React.ReactNode => {
+  if (!spinZero || !text.includes('0')) {
+    return text;
+  }
+  const chunks = text.split('0');
+  const nodes: React.ReactNode[] = [];
+  chunks.forEach((chunk, i) => {
+    if (chunk) {
+      nodes.push(chunk);
+    }
+    if (i < chunks.length - 1) {
+      nodes.push(<ZeroSpin key={`z${i}`} color={color} />);
+    }
+  });
+  return nodes;
+};
+
 const Hazard: React.FC<{side: 'left' | 'right'}> = ({side}) => (
   <div
     style={{
@@ -59,7 +102,11 @@ const Badge: React.FC<{n: number}> = ({n}) => (
   </div>
 );
 
-const TitlePanel: React.FC<{parts: Part[]; badge?: number}> = ({parts, badge}) => {
+const TitlePanel: React.FC<{parts: Part[]; badge?: number; spinZero?: boolean}> = ({
+  parts,
+  badge,
+  spinZero = false,
+}) => {
   const size = bannerSize(partsLength(parts));
   return (
     <div style={{position: 'relative', display: 'flex'}}>
@@ -90,7 +137,7 @@ const TitlePanel: React.FC<{parts: Part[]; badge?: number}> = ({parts, badge}) =
           >
             {parts.map((p, i) => (
               <span key={i} style={{color: p.red ? PAL.red : PAL.ink}}>
-                {p.t}
+                {renderRun(p.t, p.red ? PAL.red : PAL.ink, spinZero)}
               </span>
             ))}
           </div>
@@ -139,7 +186,9 @@ export const Banner: React.FC<{
   badge?: number;
   /** 0..1 entrance, driven by the beat's start frame. */
   show?: number;
-}> = ({title, sub, badge, show = 1}) => {
+  /** Baked spin blur on every `0` in the title (Scene 7 finale). */
+  spinZero?: boolean;
+}> = ({title, sub, badge, show = 1, spinZero = false}) => {
   if (title === null) {
     return null;
   }
@@ -157,7 +206,7 @@ export const Banner: React.FC<{
         transform: `translateY(${Math.round((1 - show) * -14)}px)`,
       }}
     >
-      <TitlePanel parts={title} badge={badge} />
+      <TitlePanel parts={title} badge={badge} spinZero={spinZero} />
       {sub && sub.length > 0 ? <SubPanel parts={sub} /> : null}
     </div>
   );

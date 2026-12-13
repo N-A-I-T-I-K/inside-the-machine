@@ -8,6 +8,8 @@ import {
   END_CARD_FROM,
   FLASHES,
   FLASH_FRAMES,
+  HOT_FLASHES,
+  HOT_FLASH_FRAMES,
   beatAt,
   glitchAt,
   pillAt,
@@ -19,6 +21,7 @@ import {Scene3, SCENE3_END} from './art/Scene3';
 import {Scene4, SCENE4_END} from './art/Scene4';
 import {Scene5, SCENE5_END} from './art/Scene5';
 import {Scene6, SCENE6_END} from './art/Scene6';
+import {Scene7, SCENE7_END} from './art/Scene7';
 
 /**
  * Episode 3 skeleton: audio, navy backdrop, persistent HUD, chapter banners and
@@ -66,7 +69,9 @@ export const Drill: React.FC = () => {
   const beat = beatAt(frame);
   const pill = pillAt(frame);
   const rpm = rpmAt(frame);
-  const flashing = FLASHES.some((at) => frame >= at && frame < at + FLASH_FRAMES);
+  const flashing =
+    FLASHES.some((at) => frame >= at && frame < at + FLASH_FRAMES) ||
+    HOT_FLASHES.some((at) => frame >= at && frame < at + HOT_FLASH_FRAMES);
 
   return (
     <AbsoluteFill style={{background: PAL.navy, overflow: 'hidden'}}>
@@ -85,6 +90,7 @@ export const Drill: React.FC = () => {
       {frame >= SCENE3_END && frame < SCENE4_END ? <Scene4 frame={frame} /> : null}
       {frame >= SCENE4_END && frame < SCENE5_END ? <Scene5 frame={frame} /> : null}
       {frame >= SCENE5_END && frame < SCENE6_END ? <Scene6 frame={frame} /> : null}
+      {frame >= SCENE6_END && frame < SCENE7_END ? <Scene7 frame={frame} /> : null}
 
       <Hud
         frame={frame}
@@ -96,7 +102,12 @@ export const Drill: React.FC = () => {
         handle={HANDLE}
       />
 
-      <Banner title={beat.title} sub={beat.sub} badge={beat.badge} />
+      <Banner
+        title={beat.title}
+        sub={beat.sub}
+        badge={beat.badge}
+        spinZero={frame >= 762 && frame < SCENE7_END}
+      />
 
       {frame >= END_CARD_FROM ? <EndCard frame={frame} /> : null}
 
