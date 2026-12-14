@@ -1,14 +1,14 @@
 import React from 'react';
-import {DrillWide, WIDE_MEDIUM} from './DrillWide';
-import {ScrewShot} from './ScrewShot';
+import {OpeningShot} from './OpeningShot';
 import {ChuckHero} from './ChuckHero';
 import {GearFace} from './GearFace';
 
 /**
- * Scene 1 (frames 0-119). Four hard cuts, no dissolves:
- *   0-14    wide 3/4, drill driving into the girder
- *   15-29   medium, punched in on the head
- *   30-89   close-up on the chuck and the screw
+ * Scene 1 (frames 0-119). The first 3 s are one real 3D set with three camera
+ * setups and hard cuts at 15 and 30:
+ *   0-14    wide 3/4, drill driving the bolt into the girder
+ *   15-29   medium, punched in on the chuck and the threads
+ *   30-89   close-up, bit and bolt turning as it sinks
  *   90-104  hero chuck on flat navy
  *   105-119 gearbox face (white cut lands at 115)
  */
@@ -21,11 +21,5 @@ export const Scene1: React.FC<{frame: number}> = ({frame}) => {
   if (frame >= 90) {
     return <ChuckHero frame={frame} />;
   }
-  if (frame >= 30) {
-    return <ScrewShot frame={frame} />;
-  }
-  if (frame >= 15) {
-    return <DrillWide frame={frame} cam={WIDE_MEDIUM} />;
-  }
-  return <DrillWide frame={frame} />;
+  return <OpeningShot frame={frame} />;
 };
