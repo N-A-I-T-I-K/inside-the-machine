@@ -122,7 +122,7 @@ export const OpeningScene: React.FC<{frame: number}> = ({frame}) => {
         <Drill frame={frame} />
       </group>
 
-      <Sparks frame={frame} x={contact - 0.02} y={-0.72} />
+      <Sparks frame={frame} x={contact - 0.02} y={-0.18} />
       <ContactGlow frame={frame} x={contact} y={0} />
     </>
   );

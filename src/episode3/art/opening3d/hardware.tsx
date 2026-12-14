@@ -27,11 +27,14 @@ const PI = Math.PI;
 
 const ease = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
-/** Where the bit meets the bolt: the bolt sinks as it tightens, the drill follows. */
-export const contactAt = (frame: number): number => 0.745 + 0.05 * ease(frame / 120);
+/** Base girder contact before the bolt sinks; the beam stays fixed while the bolt & drill advance. */
+export const BASE_CONTACT = 0.745;
 
-/** Girder face sits just past the contact. */
-export const FACE = 0.095;
+/** Where the bit meets the bolt: the bolt sinks as it tightens, the drill follows. */
+export const contactAt = (frame: number): number => BASE_CONTACT + 0.068 * ease(frame / 95);
+
+/** Girder face sits past the initial contact so helical threads are exposed at frame 0. */
+export const FACE = 0.135;
 
 /** Lighting-dependent inverted hull, same rule as the Scene 2 motor. */
 const Outline: React.FC<{
@@ -150,7 +153,19 @@ export const Drill: React.FC<{frame: number}> = ({frame}) => {
   const jaws = useMemo(() => new THREE.CylinderGeometry(0.23, 0.10, 0.30, 20, 1, false), []);
   const spirals = [0, 1, 2].map((i) => spiral(-0.46, -0.17, 0.228, 0.11, 0.62, 0.013 + i * 0.001));
   const noseCone = useMemo(() => new THREE.CylinderGeometry(0.10, 0.032, 0.10, 18, 1, false), []);
-  const bit = useMemo(() => new THREE.CylinderGeometry(0.014, 0.016, 0.14, 10, 1, false), []);
+  const bit = useMemo(() => new THREE.CylinderGeometry(0.017, 0.017, 0.10, 6, 1, false), []);
+  const bitTipCore = useMemo(() => new THREE.CylinderGeometry(0.005, 0.016, 0.065, 8, 1, false), []);
+  const bitFlute = useMemo(() => new THREE.BoxGeometry(0.062, 0.007, 0.018), []);
+  const goldLoop = useMemo(() => {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-1.05, -0.24, 0.06),
+      new THREE.Vector3(-0.92, -0.60, 0.08),
+      new THREE.Vector3(-0.48, -0.78, 0.07),
+      new THREE.Vector3(-0.14, -0.46, 0.05),
+      new THREE.Vector3(-0.04, -0.05, 0.03),
+    ]);
+    return new THREE.TubeGeometry(curve, 32, 0.007, 6, false);
+  }, []);
   const ferrule = useMemo(() => disc(0.038, 0.02, 12), []);
   const grip = useMemo(() => roundedBox(0.32, 1.08, 0.40, 0.09), []);
   const gripEdge = useMemo(() => roundedBox(0.035, 0.98, 0.32, 0.012), []);
@@ -296,7 +311,7 @@ export const Drill: React.FC<{frame: number}> = ({frame}) => {
         ))}
       </group>
 
-      {/* Steel nose cone, gold ferrule and the thin bit. */}
+      {/* Steel nose cone, gold ferrule and fluted Phillips-style tapered bit. */}
       <group rotation={[spin, 0, 0]}>
         <mesh geometry={noseCone} rotation={[0, 0, PI / 2]} position={[-0.11, 0, 0]}>
           <meshToonMaterial color={PAL.steelBright} gradientMap={TOON4} />
@@ -304,14 +319,32 @@ export const Drill: React.FC<{frame: number}> = ({frame}) => {
         <mesh geometry={ferrule} rotation={[0, 0, PI / 2]} position={[-0.05, 0, 0]}>
           <meshToonMaterial color={PAL.gold} gradientMap={TOON3} />
         </mesh>
-        <mesh geometry={bit} rotation={[0, 0, PI / 2]} position={[0.02, 0, 0]}>
+        <mesh geometry={bit} rotation={[0, 0, PI / 2]} position={[0.00, 0, 0]}>
+          <meshToonMaterial color={PAL.steel} gradientMap={TOON4} />
+        </mesh>
+        <mesh geometry={bitTipCore} rotation={[0, 0, -PI / 2]} position={[0.078, 0, 0]}>
           <meshToonMaterial color={PAL.steelDark} gradientMap={TOON4} />
         </mesh>
-        <mesh rotation={[0, 0, -PI / 2]} position={[0.10, 0, 0]}>
-          <coneGeometry args={[0.012, 0.025, 8]} />
-          <meshToonMaterial color={PAL.steelBright} gradientMap={TOON4} />
-        </mesh>
+        {[0, 1, 2, 3].map((i) => {
+          const a = (i / 4) * PI * 2;
+          return (
+            <group key={i} rotation={[a, 0, 0]}>
+              <mesh
+                geometry={bitFlute}
+                position={[0.075, 0.008, 0]}
+                rotation={[0, 0, -0.18]}
+              >
+                <meshToonMaterial color={PAL.steelBright} gradientMap={TOON4} />
+              </mesh>
+            </group>
+          );
+        })}
       </group>
+
+      {/* Hanging gold loop under the clutch (f001). */}
+      <mesh geometry={goldLoop}>
+        <meshBasicMaterial color={PAL.goldHi} />
+      </mesh>
 
       {/* Grip: slate, flaring to the foot, yellow edge down its front. */}
       <group position={[-1.385, -0.92, 0]} rotation={[0, 0, -0.03]}>
@@ -399,6 +432,50 @@ const HexHead: React.FC<{x: number; y: number; z?: number; r?: number; turn?: nu
   </group>
 );
 
+/** Threaded hex bolt: hex head, flanged washer, and helical thread along +x. */
+const ThreadedBolt: React.FC<{
+  x: number;
+  y: number;
+  z?: number;
+  r?: number;
+  turn?: number;
+  threadLen?: number;
+}> = ({x, y, z = -0.02, r = 0.095, turn = 0, threadLen = 0.20}) => {
+  const helix = useMemo(() => {
+    const pts: THREE.Vector3[] = [];
+    const turns = 5.5;
+    const steps = 64;
+    const rThread = r * 0.62;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const a = t * turns * PI * 2;
+      pts.push(new THREE.Vector3(0.03 + t * threadLen, Math.cos(a) * rThread, Math.sin(a) * rThread));
+    }
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, r * 0.13, 5, false);
+  }, [r, threadLen]);
+
+  return (
+    <group position={[x, y, z]} rotation={[turn, 0, 0]}>
+      {/* Flanged washer */}
+      <mesh position={[0.035, 0, 0]} rotation={[0, 0, PI / 2]}>
+        <cylinderGeometry args={[r * 1.42, r * 1.32, 0.032, 20]} />
+        <meshToonMaterial color={PAL.steel} gradientMap={TOON4} />
+      </mesh>
+      {/* Hex head */}
+      <HexHead x={0} y={0} z={0} r={r} turn={0} />
+      {/* Threaded shaft core */}
+      <mesh position={[0.03 + threadLen / 2, 0, 0]} rotation={[0, 0, PI / 2]}>
+        <cylinderGeometry args={[r * 0.50, r * 0.50, threadLen, 12]} />
+        <meshToonMaterial color={PAL.steelDark} gradientMap={TOON4} />
+      </mesh>
+      {/* Helical thread */}
+      <mesh geometry={helix}>
+        <meshToonMaterial color={PAL.steelBright} gradientMap={TOON4} />
+      </mesh>
+    </group>
+  );
+};
+
 /** Round steel rivet sitting proud of a gold face, axis +z. */
 const Rivet: React.FC<{x: number; y: number; z?: number; r?: number; dark?: boolean}> = ({
   x,
@@ -427,7 +504,7 @@ const Rivet: React.FC<{x: number; y: number; z?: number; r?: number; dark?: bool
  * beam 553-611, rail at y -0.63, sign field from 593, cog centred 1.55/1.55.
  */
 export const Girder: React.FC<{frame: number; contact: number}> = ({frame, contact}) => {
-  const face = contact + FACE;
+  const face = BASE_CONTACT + FACE;
   const turn = (frame * 0.85) % (PI * 2);
   const gearTurn = frame * 0.012;
   const beam = useMemo(() => new THREE.BoxGeometry(0.24, 14, 0.28), []);
@@ -438,6 +515,41 @@ export const Girder: React.FC<{frame: number; contact: number}> = ({frame, conta
 
   return (
     <group>
+      {/* Upper girder navy panel with gold frame, cog badge and @ENGINEEREDWITHIN1 (f001-f002). */}
+      <mesh position={[face + 1.02, 1.42, -0.22]}>
+        <boxGeometry args={[1.7, 2.0, 0.06]} />
+        <meshToonMaterial color={PAL.navyPanel} gradientMap={TOON3} />
+      </mesh>
+      <mesh position={[face + 1.02, 0.42, -0.19]}>
+        <boxGeometry args={[1.7, 0.06, 0.07]} />
+        <meshToonMaterial color={PAL.gold} gradientMap={TOON3} />
+      </mesh>
+      <mesh position={[face + 0.18, 1.42, -0.19]}>
+        <boxGeometry args={[0.06, 2.0, 0.07]} />
+        <meshToonMaterial color={PAL.goldDark} gradientMap={TOON3} />
+      </mesh>
+      <mesh geometry={rail} position={[face + 0.62, 0.42, 0.0]}>
+        <meshToonMaterial color={PAL.gold} gradientMap={TOON3} />
+      </mesh>
+      <Outline geometry={rail} width={0.014} position={[face + 0.62, 0.42, 0.0]} />
+      <mesh position={[face + 0.62, 0.42, 0.125]}>
+        <boxGeometry args={[1.28, 0.025, 0.02]} />
+        <meshToonMaterial color={PAL.goldHi} gradientMap={TOON3} />
+      </mesh>
+      {[0.10, 0.40, 0.70, 1.00].map((dx) => (
+        <Rivet key={`ur${dx}`} x={face + dx} y={0.42} z={0.14} r={0.055} />
+      ))}
+      <group position={[face + 0.25, 0.72, -0.17]}>
+        {/* Pixel '@' prefix without altering glyphs.ts */}
+        <mesh position={[0.026, 0.0, 0]}>
+          <ringGeometry args={[0.018, 0.028, 8]} />
+          <meshBasicMaterial color={PAL.steelBright} />
+        </mesh>
+        <group position={[0.065, 0, 0]}>
+          <LeftType text="ENGINEEREDWITHIN1" height={0.075} color={PAL.steelBright} shadow={PAL.ink} />
+        </group>
+      </group>
+
       {/* Navy sign field with its gold frame, behind the beam. */}
       <mesh position={[face + 1.02, -1.65, -0.22]}>
         <boxGeometry args={[1.7, 2.1, 0.06]} />
@@ -452,8 +564,8 @@ export const Girder: React.FC<{frame: number; contact: number}> = ({frame, conta
         <meshToonMaterial color={PAL.goldDark} gradientMap={TOON3} />
       </mesh>
 
-      {/* Cog at the top right, behind the beam. */}
-      <group position={[face + 0.62, 1.26, -0.34]} rotation={[0, 0, gearTurn]}>
+      {/* Cog badge inside the upper girder panel, behind the beam. */}
+      <group position={[face + 0.72, 1.38, -0.17]} rotation={[0, 0, gearTurn]}>
         <mesh geometry={gear} rotation={[PI / 2, 0, 0]}>
           <meshToonMaterial color={PAL.goldDeep} gradientMap={TOON3} />
         </mesh>
@@ -529,14 +641,12 @@ export const Girder: React.FC<{frame: number; contact: number}> = ({frame, conta
         <LeftType text="LIKE THIS" height={0.20} color={PAL.cream} shadow={PAL.ink} />
       </group>
 
-      {/* The bolt: flange on the beam face, silver hex head, socket cap. */}
-      <group>
-        <mesh position={[face - 0.035, 0.02, -0.09]} rotation={[0, 0, PI / 2]}>
-          <cylinderGeometry args={[0.155, 0.145, 0.05, 20]} />
-          <meshToonMaterial color={PAL.steel} gradientMap={TOON4} />
-        </mesh>
-        <HexHead x={face - 0.08} y={0.02} z={-0.09} r={0.112} turn={turn} />
-      </group>
+      {/* Main threaded bolt: turns every frame and sinks into the fixed girder face. */}
+      <ThreadedBolt x={contact + 0.055} y={0.0} z={-0.02} r={0.095} turn={turn} threadLen={0.18} />
+
+      {/* Two extra threaded bolts above the main bolt (f001-f002). */}
+      <ThreadedBolt x={face - 0.16} y={0.48} z={-0.02} r={0.088} turn={0.4} threadLen={0.18} />
+      <ThreadedBolt x={face - 0.18} y={1.02} z={-0.02} r={0.088} turn={1.1} threadLen={0.20} />
     </group>
   );
 };

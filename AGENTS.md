@@ -37,6 +37,26 @@ open items (`PACK.md` is generated from it). `JOURNAL.md` records what each
 round changed and why. `STATUS.md` is the short snapshot. If any document here
 contradicts `BRIEF.md`, `BRIEF.md` wins and the other file is the bug.
 
+## TOOL LANES (both tools: do ONLY tasks in your own lane)
+Antigravity [AG] has a WEEKLY quota, so spend it only on hard work. OpenCode/DeepSeek [OC] resets daily, so it takes everything else.
+- AG lane: scene 3 (gears), scene 5 (jaws + assembly), scene 6 (X-ray + bolt tightening). One scene per chat.
+- OC lane: dither pass, pixel sparks, HUD/equalizer fixes, scenes 4, 7, 8, small bug fixes, fix prompts from compare.sh, CHANGES.md item checks.
+- Never do the other tool's task. If a task is outside your lane, say so and stop.
+- Save quota: read only the files named in the task, do not re-view reference frames unless the task says so, no exploring.
+- Tag every PROGRESS LOG line [AG] or [OC] with the scene number and the commit.
+- Commit and push after every task. Render on CI (owner does it), compare.sh result goes in the log.
+
+## TASK QUEUE (tick when done, add the tool tag)
+- [x] S2 motor 3D engine [OC]
+- [x] S1 opening3d edit (unverified, needs CI render) [AG]
+- [ ] S1 dither pass + pixel sparks + equalizer 9 stepped amber bars [OC]
+- [ ] S3 gears [AG]
+- [ ] S4 spring + collar + FORCE chip [OC]
+- [ ] S5 jaws converge + ALL TOGETHER assembly [AG]
+- [ ] S6 X-ray + bolt tightening + IT SLIPS [AG]
+- [ ] S7 finale close-up [OC]
+- [ ] S8 end card [OC]
+
 ## PROGRESS LOG (append newest at the bottom; keep each entry 1-3 lines)
 - [done] Ep1 CPU, Ep2 Engine finished and uploaded.
 - [done] Reference video analysed (GLM), reviewed (Claude), pack built (ref/).
@@ -55,3 +75,4 @@ contradicts `BRIEF.md`, `BRIEF.md` wins and the other file is the bug.
 - [done] T2 checks: node script 52 parts / 256 faces, unit 503x609 (f001 measures 482x606), S1 tip on (560, 466), S5 seated 44-638 with the exploded stack reaching 696, S7 stops at x 331 on the bolt; npm run lint clean.
 - [done] P0 1-3, Scene 2 only: motor is real 3D now (@remotion/three 4.0.545 + three 0.187.0 + @react-three/fiber 9.8.2), new src/episode3/art/motor3d/ (geometry.ts, textures.ts, MotorScene.tsx). Perspective camera drifts every frame and pushes on the 6 s beat; rounded yellow housing has a real bore (roundedPanel) with a steel cavity wall and lip; 3-tone toon cel ramps, lighting-dependent inverted-hull outlines, rounded copper coils plus small additive glows; red/blue rotor turns every frame.
 - [done] P0 pixel look: 3D renders at 360x640 with dpr 1 and a nearest-neighbour 2x upscale; SVG overlay adds checkerboard dither over the dark bore, dotted field arcs and four N/S discs travelling toward the coils; COIL/MAGNET callouts kept at 135/150. render.yml Render step now passes --gl=angle. Next: CI render Drill on glm-test and run tools/compare.sh, check seconds 4-7.
+- [done] S1 opening3d details (hardware.tsx, OpeningScene.tsx): fluted Phillips-style tapered bit, ThreadedBolt (hex head + flanged washer + helical thread) that turns and sinks into fixed girder face, 2 extra upper bolts, hanging gold clutch loop, upper girder panel with cog badge + @ENGINEEREDWITHIN1, and contact-centered sparks. npm run lint clean; pending CI render check on f001-f006.
